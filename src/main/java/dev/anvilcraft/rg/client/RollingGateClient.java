@@ -6,6 +6,7 @@ import dev.anvilcraft.rg.api.event.ClientLoadedEvent;
 import dev.anvilcraft.rg.api.event.RGValidatorNotPassedEvent;
 import dev.anvilcraft.rg.api.server.ServerRGRuleManager;
 import dev.anvilcraft.rg.network.ServerRulesHelloPayload;
+import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -72,9 +73,9 @@ public class RollingGateClient {
 
     public static void onIntegratedServerStopped(final @NotNull ServerStoppedEvent event) {
         if (event.getServer().isDedicatedServer()) return;
-        net.minecraft.client.Minecraft.getInstance().execute(() -> {
+        Minecraft.getInstance().execute(() -> {
             // Do not overwrite rules already applied by a newly connected server.
-            if (net.minecraft.client.Minecraft.getInstance().getConnection() == null) {
+            if (Minecraft.getInstance().getConnection() == null) {
                 CLIENT_SERVER_RULE_MANAGER.resetRulesToDefault();
             }
         });
