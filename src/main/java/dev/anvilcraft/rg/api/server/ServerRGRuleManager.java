@@ -1,7 +1,6 @@
 package dev.anvilcraft.rg.api.server;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -18,6 +17,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.ClickEvent;
@@ -27,9 +27,12 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionProviderCheck;
 import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.fml.loading.moddiscovery.ModFileInfo;
 import net.neoforged.fml.loading.progress.ProgressMeter;
@@ -171,8 +174,11 @@ public class ServerRGRuleManager extends RGRuleManager {
         }
 
         private void generateCommand() {
+            PermissionProviderCheck<CommandSourceStack> permissionCheck = FMLEnvironment.getDist().isDedicatedServer()
+                ? Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS)
+                : Commands.hasPermission(PermissionCheck.AlwaysPass.INSTANCE);
             LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal(literal)
-                .requires(this::checkPermission)
+                .requires(permissionCheck)
                 .executes(this::listCommand)
                 .then(
                     Commands.literal("reload")
@@ -181,7 +187,7 @@ public class ServerRGRuleManager extends RGRuleManager {
                 .then(
                     Commands.literal("category")
                         .then(
-                            Commands.argument("category", StringArgumentType.word())
+                            Commands.argument("category", StringArgument.word())
                                 .suggests(SuggestionProviders.serverOnly(this::suggestRuleCategories))
                                 .executes(this::categoryCommand)
                         )
@@ -193,7 +199,7 @@ public class ServerRGRuleManager extends RGRuleManager {
             LiteralCommandNode<CommandSourceStack> register = dispatcher.register(root);
             if (redirect != null) dispatcher.register(
                 Commands.literal(redirect)
-                    .requires(this::checkPermission)
+                    .requires(permissionCheck)
                     .executes(this::listCommand)
                     .redirect(register)
             );
@@ -222,15 +228,16 @@ public class ServerRGRuleManager extends RGRuleManager {
                 LiteralArgumentBuilder<CommandSourceStack> keyNode = Commands.literal(rgRule.name());
                 if (list) keyNode.executes(ctx -> this.ruleInfoCommand(ctx, rgRule));
                 keyNode.then(
-                    Commands.argument("value", StringArgumentType.greedyString())
+                    Commands.argument("value", StringArgument.greedyString())
                         .suggests(SuggestionProviders.serverOnly((server, context, builder1) -> SuggestionContext.suggest(rgRule.allowed(), builder1)))
-                        .executes(context -> execute.apply(context, rgRule, StringArgumentType.getString(context, "value")))
+                        .executes(context -> execute.apply(context, rgRule, StringArgument.getString(context, "value")))
                 );
                 builder.then(keyNode);
             }
         }
 
         private int reloadCommand(@NotNull CommandContext<CommandSourceStack> context) {
+            if (!this.checkPermission(context.getSource())) return 0;
             reInit(context.getSource().getServer());
             RollingGateNetwork.syncRulesToHelloPlayers();
             context.getSource().sendSuccess(() -> TranslationUtil.trans("rolling_gate.command.reload.success").withStyle(ChatFormatting.GREEN), false);
@@ -238,6 +245,7 @@ public class ServerRGRuleManager extends RGRuleManager {
         }
 
         private int listCommand(@NotNull CommandContext<CommandSourceStack> context) {
+            if (!this.checkPermission(context.getSource())) return 0;
             Optional<? extends ModContainer> container = ModList.get().getModContainerById(managerNamespace);
             if (container.isPresent()) {
                 IModInfo info = container.get().getModInfo();
@@ -264,6 +272,7 @@ public class ServerRGRuleManager extends RGRuleManager {
         }
 
         private <T> int ruleInfoCommand(@NotNull CommandContext<CommandSourceStack> context, @NotNull RGRule<T> rule) {
+            if (!this.checkPermission(context.getSource())) return 0;
             CommandSourceStack source = context.getSource();
             source.sendSuccess(() -> TranslationUtil.trans(rule.getNameTranslationKey()), false);
             source.sendSuccess(() -> TranslationUtil.trans(rule.getDescriptionTranslationKey()), false);
@@ -317,7 +326,8 @@ public class ServerRGRuleManager extends RGRuleManager {
         }
 
         private int categoryCommand(@NotNull CommandContext<CommandSourceStack> context) {
-            String category = StringArgumentType.getString(context, "category");
+            if (!this.checkPermission(context.getSource())) return 0;
+            String category = StringArgument.getString(context, "category");
             MutableComponent categoryComponent = TranslationUtil.trans(getDescriptionCategoryKey(category)).append(":");
             context.getSource().sendSuccess(() -> categoryComponent, false);
             for (RGRule<?> rule : rules.values()) {
@@ -335,6 +345,7 @@ public class ServerRGRuleManager extends RGRuleManager {
         }
 
         private <T> int setRuleCommand(@NotNull CommandContext<CommandSourceStack> context, @NotNull RGRule<T> rule, String value) {
+            if (!this.checkPermission(context.getSource())) return 0;
             try {
                 rule.setFieldValue(value);
                 MutableComponent result = TranslationUtil
@@ -358,6 +369,7 @@ public class ServerRGRuleManager extends RGRuleManager {
         }
 
         private <T> int defaultRuleCommand(@NotNull CommandContext<CommandSourceStack> context, @NotNull RGRule<T> rule, String value) {
+            if (!this.checkPermission(context.getSource())) return 0;
             try {
                 setWorldConfig(context.getSource().getServer(), rule, rule.codec().decode(value));
                 MutableComponent result = TranslationUtil

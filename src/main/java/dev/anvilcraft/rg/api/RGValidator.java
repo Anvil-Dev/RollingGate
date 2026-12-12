@@ -1,7 +1,12 @@
 package dev.anvilcraft.rg.api;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionProviderCheck;
+import net.minecraft.server.permissions.PermissionSet;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
@@ -223,16 +228,34 @@ public interface RGValidator<T> {
          * @return 如果供应商提供的命令规则满足权限级别，则返回true，否则返回false
          */
         public static boolean hasPermission(@NotNull Supplier<?> supplier, @NotNull CommandSourceStack stack) {
+            return hasPermission(supplier, stack.permissions());
+        }
+
+        public static boolean hasPermission(@NotNull Supplier<?> supplier, @NotNull PermissionSet permissions) {
             String s = String.valueOf(supplier.get());
             return switch (s) {
-                case "0" -> CommandPermissionLevels.LEVEL_ALL.check(stack.permissions());
-                case "1" -> CommandPermissionLevels.LEVEL_MODERATORS.check(stack.permissions());
-                case "ops", "2" -> CommandPermissionLevels.LEVEL_GAMEMASTERS.check(stack.permissions());
-                case "3" -> CommandPermissionLevels.LEVEL_ADMINS.check(stack.permissions());
-                case "4" -> CommandPermissionLevels.LEVEL_OWNERS.check(stack.permissions());
+                case "0" -> CommandPermissionLevels.LEVEL_ALL.check(permissions);
+                case "1" -> CommandPermissionLevels.LEVEL_MODERATORS.check(permissions);
+                case "ops", "2" -> CommandPermissionLevels.LEVEL_GAMEMASTERS.check(permissions);
+                case "3" -> CommandPermissionLevels.LEVEL_ADMINS.check(permissions);
+                case "4" -> CommandPermissionLevels.LEVEL_OWNERS.check(permissions);
                 case "true", "TRUE" -> true;
                 default -> false;
             };
+        }
+
+        public static @NotNull PermissionProviderCheck<CommandSourceStack> requirePermission(@NotNull Supplier<?> supplier) {
+            return Commands.hasPermission(new PermissionCheck() {
+                @Override
+                public boolean check(@NotNull PermissionSet source) {
+                    return hasPermission(supplier, source);
+                }
+
+                @Override
+                public @NotNull MapCodec<? extends PermissionCheck> codec() {
+                    return MapCodec.unit(this);
+                }
+            });
         }
     }
 }
