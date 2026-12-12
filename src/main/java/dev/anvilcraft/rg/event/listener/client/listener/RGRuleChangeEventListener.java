@@ -21,10 +21,10 @@ public class RGRuleChangeEventListener {
     @SubscribeEvent
     public static void onWindowResizableChange(@NotNull RGRuleChangeEvent.Client<Boolean> event) {
         if (!"windowResizable".equals(event.getRule().name())) return;
-        if (event.getNewValue()) {
-            SDLVideo.SDL_SetWindowResizable(Minecraft.getInstance().getWindow().handle(), true);
-        } else {
-            SDLVideo.SDL_SetWindowResizable(Minecraft.getInstance().getWindow().handle(), false);
-        }
+        Minecraft minecraft = Minecraft.getInstance();
+        boolean resizable = event.getNewValue();
+        // Config loading can post this event on a mod-loading worker. SDL window
+        // operations must run on Minecraft's client thread, particularly on macOS.
+        minecraft.execute(() -> SDLVideo.SDL_SetWindowResizable(minecraft.getWindow().handle(), resizable));
     }
 }
