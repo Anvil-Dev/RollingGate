@@ -1,7 +1,7 @@
 package dev.anvilcraft.rg.api;
 
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
@@ -225,11 +225,11 @@ public interface RGValidator<T> {
         public static boolean hasPermission(@NotNull Supplier<?> supplier, @NotNull CommandSourceStack stack) {
             String s = String.valueOf(supplier.get());
             return switch (s) {
-                case "0" -> Commands.LEVEL_ALL.check(stack.permissions());
-                case "1" -> Commands.LEVEL_MODERATORS.check(stack.permissions());
-                case "ops", "2" -> Commands.LEVEL_GAMEMASTERS.check(stack.permissions());
-                case "3" -> Commands.LEVEL_ADMINS.check(stack.permissions());
-                case "4" -> Commands.LEVEL_OWNERS.check(stack.permissions());
+                case "0" -> CommandPermissionLevels.LEVEL_ALL.check(stack.permissions());
+                case "1" -> CommandPermissionLevels.LEVEL_MODERATORS.check(stack.permissions());
+                case "ops", "2" -> CommandPermissionLevels.LEVEL_GAMEMASTERS.check(stack.permissions());
+                case "3" -> CommandPermissionLevels.LEVEL_ADMINS.check(stack.permissions());
+                case "4" -> CommandPermissionLevels.LEVEL_OWNERS.check(stack.permissions());
                 case "true", "TRUE" -> true;
                 default -> false;
             };

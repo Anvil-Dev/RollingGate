@@ -15,9 +15,11 @@ import dev.anvilcraft.rg.api.RGRuleException;
 import dev.anvilcraft.rg.api.RGRuleManager;
 import dev.anvilcraft.rg.network.RollingGateNetwork;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -180,7 +182,7 @@ public class ServerRGRuleManager extends RGRuleManager {
                     Commands.literal("category")
                         .then(
                             Commands.argument("category", StringArgumentType.word())
-                                .suggests(this::suggestRuleCategories)
+                                .suggests(SuggestionProviders.serverOnly(this::suggestRuleCategories))
                                 .executes(this::categoryCommand)
                         )
                 );
@@ -198,7 +200,7 @@ public class ServerRGRuleManager extends RGRuleManager {
         }
 
         private boolean checkPermission(@NotNull CommandSourceStack source) {
-            if (Commands.LEVEL_GAMEMASTERS.check(source.permissions())) return true;
+            if (CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions())) return true;
             if (!source.isPlayer()) return false;
             ServerPlayer player = source.getPlayer();
             if (player == null) return false;
@@ -206,8 +208,12 @@ public class ServerRGRuleManager extends RGRuleManager {
             return source.getServer().isSingleplayerOwner(player.nameAndId());
         }
 
-        private @NotNull CompletableFuture<Suggestions> suggestRuleCategories(final CommandContext<CommandSourceStack> context, final SuggestionsBuilder builder) {
-            return SharedSuggestionProvider.suggest(categories, builder);
+        private @NotNull CompletableFuture<Suggestions> suggestRuleCategories(
+            final MinecraftServer server,
+            final CommandContext<? extends SuggestionContext> context,
+            final SuggestionsBuilder builder
+        ) {
+            return SuggestionContext.suggest(categories, builder);
         }
 
         private void listCommand(LiteralArgumentBuilder<CommandSourceStack> builder, TriFunction<CommandContext<CommandSourceStack>, RGRule<?>, String, Integer> execute, boolean list) {
@@ -217,7 +223,7 @@ public class ServerRGRuleManager extends RGRuleManager {
                 if (list) keyNode.executes(ctx -> this.ruleInfoCommand(ctx, rgRule));
                 keyNode.then(
                     Commands.argument("value", StringArgumentType.greedyString())
-                        .suggests((context, builder1) -> SharedSuggestionProvider.suggest(rgRule.allowed(), builder1))
+                        .suggests(SuggestionProviders.serverOnly((server, context, builder1) -> SuggestionContext.suggest(rgRule.allowed(), builder1)))
                         .executes(context -> execute.apply(context, rgRule, StringArgumentType.getString(context, "value")))
                 );
                 builder.then(keyNode);
