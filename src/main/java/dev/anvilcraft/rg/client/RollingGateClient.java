@@ -6,6 +6,7 @@ import dev.anvilcraft.rg.api.event.ClientLoadedEvent;
 import dev.anvilcraft.rg.api.event.RGValidatorNotPassedEvent;
 import dev.anvilcraft.rg.api.server.ServerRGRuleManager;
 import dev.anvilcraft.rg.network.ServerRulesHelloPayload;
+import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,6 +20,8 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
@@ -41,6 +44,7 @@ public class RollingGateClient {
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoaded);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoggingIn);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoggingOut);
+        NeoForge.EVENT_BUS.addListener(RollingGateClient::onIntegratedServerStopped);
     }
 
     @SubscribeEvent
@@ -57,7 +61,24 @@ public class RollingGateClient {
     }
 
     public static void onLoggingOut(final @NotNull ClientPlayerNetworkEvent.LoggingOut event) {
+        var connection = event.getConnection();
+        var server = ServerLifecycleHooks.getCurrentServer();
+        boolean integrated = (connection != null && connection.isMemoryConnection())
+            || (server != null && !server.isDedicatedServer());
+        // Server rules are static fields shared with the integrated server. It
+        // still needs them when saving during its later shutdown event.
+        if (integrated) return;
         RollingGateClient.CLIENT_SERVER_RULE_MANAGER.resetRulesToDefault();
+    }
+
+    public static void onIntegratedServerStopped(final @NotNull ServerStoppedEvent event) {
+        if (event.getServer().isDedicatedServer()) return;
+        Minecraft.getInstance().execute(() -> {
+            // Do not overwrite rules already applied by a newly connected server.
+            if (Minecraft.getInstance().getConnection() == null) {
+                CLIENT_SERVER_RULE_MANAGER.resetRulesToDefault();
+            }
+        });
     }
 
     @SubscribeEvent
