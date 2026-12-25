@@ -1,12 +1,21 @@
 package dev.anvilcraft.rg.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import dev.anvilcraft.rg.RollingGate;
 import dev.anvilcraft.rg.api.client.ClientRGRuleManager;
+import dev.anvilcraft.rg.api.client.gui.RGConfigScreen;
+import dev.anvilcraft.rg.api.client.hud.RGClientNotifier;
+import dev.anvilcraft.rg.api.client.keybind.ChordKeybind;
+import dev.anvilcraft.rg.api.client.keybind.KeyContext;
+import dev.anvilcraft.rg.api.client.keybind.RGKeybindManager;
+import dev.anvilcraft.rg.api.client.keybind.TriggerMode;
+import dev.anvilcraft.rg.api.client.render.RGWorldRenderHelper;
 import dev.anvilcraft.rg.api.event.ClientLoadedEvent;
 import dev.anvilcraft.rg.api.event.RGValidatorNotPassedEvent;
 import dev.anvilcraft.rg.api.server.ServerRGRuleManager;
 import dev.anvilcraft.rg.network.ServerRulesHelloPayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -15,8 +24,7 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.client.event.RegisterHudLayersEvent;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
@@ -39,12 +47,31 @@ public class RollingGateClient {
             ModConfigSpec value = entry.getValue();
             modContainer.registerConfig(ModConfig.Type.CLIENT, value, "%s-client.toml".formatted(entry.getKey()));
         }
-        modContainer.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        RGConfigScreen.registerForMod(modContainer, RollingGate.MODID);
+        RGKeybindManager.getInstance().init();
+        RGKeybindManager.getInstance().register(
+            ChordKeybind.builder(RollingGate.MODID + ":open_config")
+                .namespace(RollingGate.MODID)
+                .displayName(Component.translatableWithFallback("rolling_gate.keybind.open_config", "Open RollingGate Config"))
+                .defaultKeys(InputConstants.KEY_R, InputConstants.KEY_G)
+                .context(KeyContext.INGAME)
+                .triggerMode(TriggerMode.PRESS)
+                .ordered(true)
+                .onTrigger(() -> Minecraft.getInstance().gui.setScreen(RGConfigScreen.openAll(null)))
+                .build()
+        );
+        RGWorldRenderHelper.init();
+
         eventBus.register(this);
+        eventBus.addListener(RollingGateClient::onRegisterHudLayers);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoaded);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoggingIn);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onIntegratedServerStopped);
+    }
+
+    public static void onRegisterHudLayers(final @NotNull RegisterHudLayersEvent event) {
+        event.registerAboveAll(RGClientNotifier.LAYER_ID, RGClientNotifier.getInstance());
     }
 
     @SubscribeEvent

@@ -6,10 +6,12 @@
  */
 package dev.anvilcraft.rg.api;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonDeserializationContext;
 import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.JsonSerializationContext;
 import com.google.gson.JsonSerializer;
@@ -17,6 +19,8 @@ import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 
 import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 /**
@@ -52,6 +56,56 @@ public class RGCodec<T> implements JsonDeserializer<T>, JsonSerializer<T> {
     public static final RGCodec<Float> FLOAT = new RGCodec<>(Float.class, Float::parseFloat, Object::toString, true);
     // 预定义的双精度浮点型编解码器
     public static final RGCodec<Double> DOUBLE = new RGCodec<>(Double.class, Double::parseDouble, Object::toString, true);
+    // 预定义的字符串列表编解码器（支持 JSON 数组或逗号分隔）
+    @SuppressWarnings("unchecked")
+    public static final RGCodec<List<String>> STRING_LIST = new RGCodec<>(
+        (Class<List<String>>) (Class<?>) List.class,
+        RGCodec::decodeStringList,
+        RGCodec::encodeStringList,
+        true
+    );
+
+    private static List<String> decodeStringList(String raw) {
+        List<String> result = new ArrayList<>();
+        if (raw == null || raw.isBlank()) {
+            return result;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("[")) {
+            try {
+                JsonElement parsed = JsonParser.parseString(trimmed);
+                if (parsed.isJsonArray()) {
+                    for (JsonElement element : parsed.getAsJsonArray()) {
+                        if (element != null && !element.isJsonNull()) {
+                            result.add(element.getAsString());
+                        }
+                    }
+                    return result;
+                }
+            } catch (Exception ignored) {
+                // Fall through to comma-separated parsing
+            }
+        }
+        for (String part : trimmed.split(",")) {
+            String item = part.trim();
+            if (!item.isEmpty()) {
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
+    private static String encodeStringList(List<String> list) {
+        JsonArray array = new JsonArray();
+        if (list != null) {
+            for (String item : list) {
+                if (item != null) {
+                    array.add(item);
+                }
+            }
+        }
+        return array.toString();
+    }
 
     /**
      * 构造一个 RGCodec 实例

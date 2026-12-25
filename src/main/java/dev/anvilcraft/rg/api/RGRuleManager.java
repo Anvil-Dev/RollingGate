@@ -219,4 +219,62 @@ public class RGRuleManager {
         // 使用String.format方法构建描述翻译键，包含命名空间和序列化值
         return "rolling_gate.category.%s".formatted(category);
     }
+
+    /**
+     * Returns an unmodifiable view of all registered rules keyed by their serialized name.
+     */
+    public @NotNull Map<String, RGRule<?>> getRules() {
+        return java.util.Collections.unmodifiableMap(this.rules);
+    }
+
+    /**
+     * Looks up a registered rule by its serialized name.
+     */
+    public @org.jetbrains.annotations.Nullable RGRule<?> getRule(String serializedName) {
+        return this.rules.get(serializedName);
+    }
+
+    /**
+     * Returns an unmodifiable set of all registered categories.
+     */
+    public @NotNull Set<String> getCategories() {
+        return java.util.Collections.unmodifiableSet(this.categories);
+    }
+
+    /**
+     * Returns all distinct rule namespaces in deterministic order.
+     */
+    public @NotNull List<String> getNamespaces() {
+        Set<String> seen = new java.util.LinkedHashSet<>();
+        for (RGRule<?> rule : this.rules.values()) {
+            seen.add(rule.namespace());
+        }
+        return new ArrayList<>(seen);
+    }
+
+    /**
+     * Returns all rules belonging to the given namespace.
+     */
+    public @NotNull List<RGRule<?>> getRulesByNamespace(String targetNamespace) {
+        List<RGRule<?>> result = new ArrayList<>();
+        for (RGRule<?> rule : this.rules.values()) {
+            if (rule.namespace().equals(targetNamespace)) {
+                result.add(rule);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Returns all distinct categories used by rules in the given namespace.
+     */
+    public @NotNull List<String> getCategoriesForNamespace(String targetNamespace) {
+        Set<String> result = new java.util.LinkedHashSet<>();
+        for (RGRule<?> rule : this.rules.values()) {
+            if (rule.namespace().equals(targetNamespace)) {
+                result.addAll(Arrays.asList(rule.categories()));
+            }
+        }
+        return new ArrayList<>(result);
+    }
 }

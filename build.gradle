@@ -23,6 +23,10 @@ group = mod_group_id
 
 repositories {
     mavenLocal()
+    maven {
+        name = "Cjsah Maven"
+        url = "https://server.cjsah.net:1002/maven/"
+    }
 }
 
 base {
@@ -78,7 +82,9 @@ neoForge {
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 
-dependencies {}
+dependencies {
+    api "dev.anvilcraft.lib:anvillib-neoforge-26.4:2.0.1+snapshot.765"
+}
 
 tasks.withType(ProcessResources).configureEach {
     var replaceProperties = [minecraft_version      : minecraft_version,

@@ -74,6 +74,15 @@ public class ClientRGRuleManager extends RGRuleManager {
             }
             if (type == Boolean.class) {
                 spec = builder.define(rule.name(), (boolean) rule.defaultValue());
+            } else if (java.util.List.class.isAssignableFrom(type)) {
+                //noinspection unchecked
+                java.util.List<String> defaults = (java.util.List<String>) rule.defaultValue();
+                spec = builder.defineListAllowEmpty(
+                    rule.name(),
+                    () -> new java.util.ArrayList<>(defaults != null ? defaults : java.util.List.of()),
+                    () -> "",
+                    o -> o instanceof String
+                );
             } else if (rule.onlyAllowed()) {
                 spec = builder.defineInList(key, rule.defaultValue(), rule.getTypedAllowed());
             } else if (Number.class.isAssignableFrom(type)) {
@@ -102,7 +111,7 @@ public class ClientRGRuleManager extends RGRuleManager {
         for (Map.Entry<RGRule<?>, ModConfigSpec.ConfigValue<?>> entry : this.configValueMap.entrySet()) {
             RGRule<?> key = entry.getKey();
             ModConfigSpec.ConfigValue<?> value = entry.getValue();
-            key.setFieldValue(value.get().toString());
+            key.setFieldValue(key.codec().forceEncode(value.get()));
         }
     }
 
@@ -117,6 +126,32 @@ public class ClientRGRuleManager extends RGRuleManager {
         if (value == null) return;
         T value1 = (T) newValue;
         if (!value.get().equals(value1)) value.set(value1);
+    }
+
+    /**
+     * Updates a client rule to a new typed value, fires {@link RGRuleChangeEvent.Client},
+     * and persists the change to the underlying {@link ModConfigSpec.ConfigValue}.
+     */
+    @SuppressWarnings("unchecked")
+    public <T> void setRuleValue(RGRule<T> rule, T newValue) {
+        rule.setFieldValue(rule.codec().encode(newValue));
+        T actual = rule.getValue();
+        ModConfigSpec.ConfigValue<T> configValue = (ModConfigSpec.ConfigValue<T>) this.configValueMap.get(rule);
+        if (configValue != null && !configValue.get().equals(actual)) {
+            configValue.set(actual);
+        }
+    }
+
+    /**
+     * Resets a single client rule back to its default value.
+     */
+    @SuppressWarnings("unchecked")
+    public <T> void resetRule(RGRule<T> rule) {
+        T def = rule.defaultValue();
+        if (def instanceof java.util.List<?> list) {
+            def = (T) new java.util.ArrayList<>(list);
+        }
+        this.setRuleValue(rule, def);
     }
 
     public <T> void loadSuccess() {

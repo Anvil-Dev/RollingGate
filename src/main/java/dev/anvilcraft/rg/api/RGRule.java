@@ -58,6 +58,7 @@ public record RGRule<T>(
         put("java.lang.Double", RGCodec.DOUBLE);
         put("double", RGCodec.DOUBLE);
         put("java.lang.String", RGCodec.STRING);
+        put("java.util.List", RGCodec.STRING_LIST);
     }};
 
     /**

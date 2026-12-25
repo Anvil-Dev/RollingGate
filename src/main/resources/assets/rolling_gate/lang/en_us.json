@@ -35,5 +35,15 @@
   "rolling_gate.configuration.windowResizable.tooltip": "Allows change the size of the game window",
   "rolling_gate.configuration.title": "Rolling Gate Settings",
   "rolling_gate.configuration.section.rolling.gate.client.toml": "rolling_gate-client.toml",
-  "rolling_gate.configuration.section.rolling.gate.client.toml.title": "Rolling Gate Client"
+  "rolling_gate.configuration.section.rolling.gate.client.toml.title": "Rolling Gate Client",
+
+  "rolling_gate.keybind.open_config": "Open RollingGate Config",
+  "rolling_gate.gui.search": "Search...",
+  "rolling_gate.gui.reset": "Reset",
+  "rolling_gate.gui.reset_tab": "Reset Tab",
+  "rolling_gate.gui.empty": "No matching entries.",
+  "rolling_gate.gui.tab.all": "All",
+  "rolling_gate.gui.tab.hotkeys": "Hotkeys",
+  "rolling_gate.gui.list.add": "+ Add",
+  "rolling_gate.gui.list.empty": "No entries. Click '+ Add' to add one."
 }

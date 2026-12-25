@@ -35,5 +35,15 @@
   "rolling_gate.configuration.windowResizable.tooltip": "允许更改游戏窗口的大小",
   "rolling_gate.configuration.title": "卷帘门设置",
   "rolling_gate.configuration.section.rolling.gate.client.toml": "rolling_gate-client.toml",
-  "rolling_gate.configuration.section.rolling.gate.client.toml.title": "卷帘门 客户端"
+  "rolling_gate.configuration.section.rolling.gate.client.toml.title": "卷帘门 客户端",
+
+  "rolling_gate.keybind.open_config": "打开卷帘门配置界面",
+  "rolling_gate.gui.search": "搜索...",
+  "rolling_gate.gui.reset": "重置",
+  "rolling_gate.gui.reset_tab": "重置当前页",
+  "rolling_gate.gui.empty": "没有匹配的配置项。",
+  "rolling_gate.gui.tab.all": "全部",
+  "rolling_gate.gui.tab.hotkeys": "快捷键",
+  "rolling_gate.gui.list.add": "+ 添加",
+  "rolling_gate.gui.list.empty": "暂无条目，点击“+ 添加”新增。"
 }
