@@ -76,7 +76,8 @@ public class RollingGateClient {
 
     @SubscribeEvent
     public void onLoad(final @NotNull ModConfigEvent event) {
-        RollingGateClient.CLIENT_RULE_MANAGER.reInit();
+        if (event instanceof ModConfigEvent.Unloading) return;
+        RollingGateClient.CLIENT_RULE_MANAGER.reInit(event.getConfig().getSpec());
     }
 
     public static void onLoaded(final @NotNull ClientLoadedEvent event) {
@@ -114,6 +115,9 @@ public class RollingGateClient {
         @SuppressWarnings("unchecked")
         ModConfigSpec.ConfigValue<T> value = (ModConfigSpec.ConfigValue<T>) RollingGateClient.CLIENT_RULE_MANAGER.getConfigValueMap()
             .get(event.getRule());
-        value.set(event.getOldValue());
+        ModConfigSpec spec = RollingGateClient.CLIENT_RULE_MANAGER.getSpecMap().get(event.getRule().namespace());
+        if (value != null && spec != null && spec.isLoaded()) {
+            value.set(event.getOldValue());
+        }
     }
 }

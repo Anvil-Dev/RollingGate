@@ -6,6 +6,7 @@ import dev.anvilcraft.rg.api.RGRule;
 import dev.anvilcraft.rg.api.RGRuleManager;
 import dev.anvilcraft.rg.api.event.RGRuleChangeEvent;
 import lombok.Getter;
+import net.neoforged.fml.config.IConfigSpec;
 import net.neoforged.fml.loading.LoadingModList;
 import net.neoforged.fml.loading.moddiscovery.ModFileInfo;
 import net.neoforged.fml.loading.progress.ProgressMeter;
@@ -13,6 +14,7 @@ import net.neoforged.fml.loading.progress.StartupNotificationManager;
 import net.neoforged.neoforge.common.ModConfigSpec;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforgespi.language.ModFileScanData;
+import org.jetbrains.annotations.NotNull;
 
 import java.lang.annotation.ElementType;
 import java.util.LinkedHashMap;
@@ -110,6 +112,28 @@ public class ClientRGRuleManager extends RGRuleManager {
     public void reInit() {
         for (Map.Entry<RGRule<?>, ModConfigSpec.ConfigValue<?>> entry : this.configValueMap.entrySet()) {
             RGRule<?> key = entry.getKey();
+            ModConfigSpec spec = this.specMap.get(key.namespace());
+            if (spec == null || !spec.isLoaded()) {
+                continue;
+            }
+            ModConfigSpec.ConfigValue<?> value = entry.getValue();
+            key.setFieldValue(key.codec().forceEncode(value.get()));
+        }
+    }
+
+    /**
+     * Re-initializes only the client rules belonging to the given loaded {@link IConfigSpec}.
+     */
+    public void reInit(@NotNull IConfigSpec targetSpec) {
+        if (!(targetSpec instanceof ModConfigSpec loadedSpec) || !loadedSpec.isLoaded()) {
+            return;
+        }
+        for (Map.Entry<RGRule<?>, ModConfigSpec.ConfigValue<?>> entry : this.configValueMap.entrySet()) {
+            RGRule<?> key = entry.getKey();
+            ModConfigSpec spec = this.specMap.get(key.namespace());
+            if (spec != loadedSpec || !spec.isLoaded()) {
+                continue;
+            }
             ModConfigSpec.ConfigValue<?> value = entry.getValue();
             key.setFieldValue(key.codec().forceEncode(value.get()));
         }
@@ -123,7 +147,8 @@ public class ClientRGRuleManager extends RGRuleManager {
     )
     public <T> void onRuleChange(RGRule<?> rule, Object oldValue, Object newValue) {
         ModConfigSpec.ConfigValue<T> value = (ModConfigSpec.ConfigValue<T>) this.configValueMap.get(rule);
-        if (value == null) return;
+        ModConfigSpec spec = this.specMap.get(rule.namespace());
+        if (value == null || spec == null || !spec.isLoaded()) return;
         T value1 = (T) newValue;
         if (!value.get().equals(value1)) value.set(value1);
     }
@@ -137,7 +162,8 @@ public class ClientRGRuleManager extends RGRuleManager {
         rule.setFieldValue(rule.codec().encode(newValue));
         T actual = rule.getValue();
         ModConfigSpec.ConfigValue<T> configValue = (ModConfigSpec.ConfigValue<T>) this.configValueMap.get(rule);
-        if (configValue != null && !configValue.get().equals(actual)) {
+        ModConfigSpec spec = this.specMap.get(rule.namespace());
+        if (configValue != null && spec != null && spec.isLoaded() && !configValue.get().equals(actual)) {
             configValue.set(actual);
         }
     }
