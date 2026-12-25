@@ -69,13 +69,21 @@ jobs:
           MAVEN_PASSWORD: ${{ secrets.MAVEN_PASS }}
         continue-on-error: true
 
+      - name: Download AnvilLib for gametest
+        run: |
+          mkdir -p build/gametest-deps
+          curl -fSL -o build/gametest-deps/anvillib-neoforge-26.4-2.0.1+snapshot.765.jar \
+            "https://server.cjsah.net:1002/maven/dev/anvilcraft/lib/anvillib-neoforge-26.4/2.0.1+snapshot.765/anvillib-neoforge-26.4-2.0.1+snapshot.765.jar"
+
       - name: gametest
         uses: Anvil-Dev/dedicated-server-launch-test@universal
         with:
           minecraft_version: ${{ steps.properties.outputs.minecraft_version }}
           mod_loader: neoforge
           loader_version: ${{ steps.properties.outputs.neo_version }}
-          mods: build/libs/${{ steps.properties.outputs.mod_name }}-neoforge-${{ steps.properties.outputs.minecraft_version }}-${{ steps.version.outputs.version }}.jar
+          mods: |
+            build/libs/${{ steps.properties.outputs.mod_name }}-neoforge-${{ steps.properties.outputs.minecraft_version }}-${{ steps.version.outputs.version }}.jar
+            build/gametest-deps/anvillib-neoforge-26.4-2.0.1+snapshot.765.jar
 
       - name: publish neoforge mc mod
         uses: Kir-Antipov/mc-publish@v3.3
