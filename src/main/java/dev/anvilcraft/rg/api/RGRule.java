@@ -109,8 +109,15 @@ public record RGRule<T>(
                 };
             }
         } else if (rgCodec.clazz() == String.class && validators.isEmpty()) {
-            // 为String类型添加默认验证器
-            validators.add((RGValidator<T>) new RGValidator.StringValidator());
+            // Only enforce non-empty by default when the rule's own default value is non-empty.
+            Object defaultVal = null;
+            try {
+                defaultVal = field.get(null);
+            } catch (IllegalAccessException ignored) {
+            }
+            if (!(defaultVal instanceof String s && s.isEmpty())) {
+                validators.add((RGValidator<T>) new RGValidator.StringValidator());
+            }
         } else if (Number.class.isAssignableFrom(rgCodec.clazz())) {
             if (rgCodec.clazz() == Integer.class) {
                 int min = (int) RGRule.getRuleMin(rule.min(), rgCodec);

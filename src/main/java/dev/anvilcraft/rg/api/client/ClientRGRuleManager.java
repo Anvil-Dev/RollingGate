@@ -117,7 +117,11 @@ public class ClientRGRuleManager extends RGRuleManager {
                 continue;
             }
             ModConfigSpec.ConfigValue<?> value = entry.getValue();
-            key.setFieldValue(key.codec().forceEncode(value.get()));
+            try {
+                key.setFieldValue(key.codec().forceEncode(value.get()));
+            } catch (dev.anvilcraft.rg.api.RGRuleException e) {
+                RollingGate.LOGGER.warn("Failed to apply client rule '{}': {}; keeping default value.", key.name(), e.getMessage());
+            }
         }
     }
 
@@ -135,7 +139,11 @@ public class ClientRGRuleManager extends RGRuleManager {
                 continue;
             }
             ModConfigSpec.ConfigValue<?> value = entry.getValue();
-            key.setFieldValue(key.codec().forceEncode(value.get()));
+            try {
+                key.setFieldValue(key.codec().forceEncode(value.get()));
+            } catch (dev.anvilcraft.rg.api.RGRuleException e) {
+                RollingGate.LOGGER.warn("Failed to apply client rule '{}': {}; keeping default value.", key.name(), e.getMessage());
+            }
         }
     }
 
