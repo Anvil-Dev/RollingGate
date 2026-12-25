@@ -77,6 +77,8 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    addModdingDependenciesTo(sourceSets.test)
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
@@ -84,6 +86,12 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 dependencies {
     api "dev.anvilcraft.lib:anvillib-neoforge-26.4:2.0.1+snapshot.765"
+    testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
 }
 
 tasks.withType(ProcessResources).configureEach {

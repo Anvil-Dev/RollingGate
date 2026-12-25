@@ -112,12 +112,6 @@ public class RollingGateClient {
     @SubscribeEvent
     public <T> void onLoad(final @NotNull RGValidatorNotPassedEvent<T> event) {
         RollingGateClient.CLIENT_RULE_MANAGER.reInit();
-        @SuppressWarnings("unchecked")
-        ModConfigSpec.ConfigValue<T> value = (ModConfigSpec.ConfigValue<T>) RollingGateClient.CLIENT_RULE_MANAGER.getConfigValueMap()
-            .get(event.getRule());
-        ModConfigSpec spec = RollingGateClient.CLIENT_RULE_MANAGER.getSpecMap().get(event.getRule().namespace());
-        if (value != null && spec != null && spec.isLoaded()) {
-            value.set(event.getOldValue());
-        }
+        RollingGateClient.CLIENT_RULE_MANAGER.writeConfigValue(event.getRule(), event.getOldValue());
     }
 }

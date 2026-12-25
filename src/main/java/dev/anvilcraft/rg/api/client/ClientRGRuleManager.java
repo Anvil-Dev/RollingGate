@@ -62,7 +62,7 @@ public class ClientRGRuleManager extends RGRuleManager {
         this.initModConfigSpecs();
     }
 
-    public <V extends Comparable<? super V>> void initModConfigSpecs() {
+    public void initModConfigSpecs() {
         Map<String, ModConfigSpec.Builder> builders = new LinkedHashMap<>();
         for (Map.Entry<String, RGRule<?>> entry : this.rules.entrySet()) {
             String key = entry.getKey();
@@ -87,11 +87,21 @@ public class ClientRGRuleManager extends RGRuleManager {
                 );
             } else if (rule.onlyAllowed()) {
                 spec = builder.defineInList(key, rule.defaultValue(), rule.getTypedAllowed());
-            } else if (Number.class.isAssignableFrom(type)) {
-                Object min = RGRule.getRuleMin(rule.min(), rule.codec());
-                Object max = RGRule.getRuleMax(rule.max(), rule.codec());
-                //noinspection unchecked
-                spec = builder.defineInRange(rule.name(), (V) rule.defaultValue(), (V) min, (V) max, (Class<V>) type);
+            } else if (type == Float.class || type == Double.class) {
+                double defVal = ((Number) rule.defaultValue()).doubleValue();
+                double minVal = ((Number) RGRule.getRuleMin(rule.min(), rule.codec())).doubleValue();
+                double maxVal = ((Number) RGRule.getRuleMax(rule.max(), rule.codec())).doubleValue();
+                spec = builder.defineInRange(rule.name(), defVal, minVal, maxVal);
+            } else if (type == Byte.class || type == Short.class || type == Integer.class) {
+                int defVal = ((Number) rule.defaultValue()).intValue();
+                int minVal = ((Number) RGRule.getRuleMin(rule.min(), rule.codec())).intValue();
+                int maxVal = ((Number) RGRule.getRuleMax(rule.max(), rule.codec())).intValue();
+                spec = builder.defineInRange(rule.name(), defVal, minVal, maxVal);
+            } else if (type == Long.class) {
+                long defVal = ((Number) rule.defaultValue()).longValue();
+                long minVal = ((Number) RGRule.getRuleMin(rule.min(), rule.codec())).longValue();
+                long maxVal = ((Number) RGRule.getRuleMax(rule.max(), rule.codec())).longValue();
+                spec = builder.defineInRange(rule.name(), defVal, minVal, maxVal);
             } else {
                 spec = builder.define(key, rule.defaultValue());
             }
@@ -108,6 +118,94 @@ public class ClientRGRuleManager extends RGRuleManager {
         }
     }
 
+    /**
+     * Safely coerces a raw NightConfig / ModConfigSpec value (e.g. Double for TOML floats,
+     * Integer/Long for TOML ints, List&lt;?&gt; for TOML string arrays) into the rule's exact Java type.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T coerceConfigValue(@NotNull RGRule<T> rule, Object raw) {
+        if (raw == null) {
+            return rule.defaultValue();
+        }
+        Class<T> target = rule.codec().clazz();
+        if (target == Boolean.class) {
+            return (T) (raw instanceof Boolean b ? b : Boolean.valueOf(raw.toString()));
+        }
+        if (target == Byte.class) {
+            return (T) Byte.valueOf(raw instanceof Number n ? n.byteValue() : Byte.parseByte(raw.toString()));
+        }
+        if (target == Short.class) {
+            return (T) Short.valueOf(raw instanceof Number n ? n.shortValue() : Short.parseShort(raw.toString()));
+        }
+        if (target == Integer.class) {
+            return (T) Integer.valueOf(raw instanceof Number n ? n.intValue() : Integer.parseInt(raw.toString()));
+        }
+        if (target == Long.class) {
+            return (T) Long.valueOf(raw instanceof Number n ? n.longValue() : Long.parseLong(raw.toString()));
+        }
+        if (target == Float.class) {
+            return (T) Float.valueOf(raw instanceof Number n ? n.floatValue() : Float.parseFloat(raw.toString()));
+        }
+        if (target == Double.class) {
+            return (T) Double.valueOf(raw instanceof Number n ? n.doubleValue() : Double.parseDouble(raw.toString()));
+        }
+        if (java.util.List.class.isAssignableFrom(target)) {
+            if (raw instanceof java.util.List<?> list) {
+                java.util.List<String> out = new java.util.ArrayList<>(list.size());
+                for (Object item : list) {
+                    if (item != null) {
+                        out.add(item.toString());
+                    }
+                }
+                return (T) out;
+            }
+            return (T) rule.codec().decode(raw.toString());
+        }
+        if (target == String.class) {
+            return (T) raw.toString();
+        }
+        return target.isInstance(raw) ? target.cast(raw) : rule.codec().decode(raw.toString());
+    }
+
+    /**
+     * Converts a typed rule value into the TOML-native representation expected by its {@link ModConfigSpec.ConfigValue}.
+     */
+    public static Object toConfigSpecValue(@NotNull RGRule<?> rule, Object typedValue) {
+        if (typedValue == null) return null;
+        Class<?> type = rule.codec().clazz();
+        if ((type == Float.class || type == Double.class) && typedValue instanceof Number n) {
+            return n.doubleValue();
+        }
+        if ((type == Byte.class || type == Short.class || type == Integer.class) && typedValue instanceof Number n) {
+            return n.intValue();
+        }
+        if (type == Long.class && typedValue instanceof Number n) {
+            return n.longValue();
+        }
+        if (java.util.List.class.isAssignableFrom(type) && typedValue instanceof java.util.List<?> list) {
+            return new java.util.ArrayList<>(list);
+        }
+        return typedValue;
+    }
+
+    private <T> void applyConfigValue(@NotNull RGRule<T> rule, @NotNull ModConfigSpec.ConfigValue<?> configValue) {
+        Object raw = null;
+        try {
+            raw = configValue.get();
+            T coerced = coerceConfigValue(rule, raw);
+            rule.setFieldValue(rule.codec().encode(coerced));
+        } catch (Exception e) {
+            RollingGate.LOGGER.warn(
+                "Failed to apply client rule '{}:{}' (raw={} [{}]): {}; keeping default value.",
+                rule.namespace(),
+                rule.name(),
+                raw,
+                raw == null ? "null" : raw.getClass().getName(),
+                e.getMessage()
+            );
+        }
+    }
+
     @Override
     public void reInit() {
         for (Map.Entry<RGRule<?>, ModConfigSpec.ConfigValue<?>> entry : this.configValueMap.entrySet()) {
@@ -116,12 +214,7 @@ public class ClientRGRuleManager extends RGRuleManager {
             if (spec == null || !spec.isLoaded()) {
                 continue;
             }
-            ModConfigSpec.ConfigValue<?> value = entry.getValue();
-            try {
-                key.setFieldValue(key.codec().forceEncode(value.get()));
-            } catch (dev.anvilcraft.rg.api.RGRuleException e) {
-                RollingGate.LOGGER.warn("Failed to apply client rule '{}': {}; keeping default value.", key.name(), e.getMessage());
-            }
+            this.applyConfigValue(key, entry.getValue());
         }
     }
 
@@ -138,42 +231,34 @@ public class ClientRGRuleManager extends RGRuleManager {
             if (spec != loadedSpec || !spec.isLoaded()) {
                 continue;
             }
-            ModConfigSpec.ConfigValue<?> value = entry.getValue();
-            try {
-                key.setFieldValue(key.codec().forceEncode(value.get()));
-            } catch (dev.anvilcraft.rg.api.RGRuleException e) {
-                RollingGate.LOGGER.warn("Failed to apply client rule '{}': {}; keeping default value.", key.name(), e.getMessage());
-            }
+            this.applyConfigValue(key, entry.getValue());
         }
     }
 
-    @SuppressWarnings(
-        {
-            "unchecked",
-            "unused"
-        }
-    )
-    public <T> void onRuleChange(RGRule<?> rule, Object oldValue, Object newValue) {
-        ModConfigSpec.ConfigValue<T> value = (ModConfigSpec.ConfigValue<T>) this.configValueMap.get(rule);
+    @SuppressWarnings("unchecked")
+    public void writeConfigValue(@NotNull RGRule<?> rule, Object typedValue) {
+        ModConfigSpec.ConfigValue<Object> configValue = (ModConfigSpec.ConfigValue<Object>) this.configValueMap.get(rule);
         ModConfigSpec spec = this.specMap.get(rule.namespace());
-        if (value == null || spec == null || !spec.isLoaded()) return;
-        T value1 = (T) newValue;
-        if (!value.get().equals(value1)) value.set(value1);
+        if (configValue == null || spec == null || !spec.isLoaded()) return;
+        Object converted = toConfigSpecValue(rule, typedValue);
+        if (converted != null && !converted.equals(configValue.get())) {
+            configValue.set(converted);
+        }
+    }
+
+    @SuppressWarnings("unused")
+    public <T> void onRuleChange(RGRule<?> rule, Object oldValue, Object newValue) {
+        this.writeConfigValue(rule, newValue);
     }
 
     /**
      * Updates a client rule to a new typed value, fires {@link RGRuleChangeEvent.Client},
      * and persists the change to the underlying {@link ModConfigSpec.ConfigValue}.
      */
-    @SuppressWarnings("unchecked")
     public <T> void setRuleValue(RGRule<T> rule, T newValue) {
         rule.setFieldValue(rule.codec().encode(newValue));
         T actual = rule.getValue();
-        ModConfigSpec.ConfigValue<T> configValue = (ModConfigSpec.ConfigValue<T>) this.configValueMap.get(rule);
-        ModConfigSpec spec = this.specMap.get(rule.namespace());
-        if (configValue != null && spec != null && spec.isLoaded() && !configValue.get().equals(actual)) {
-            configValue.set(actual);
-        }
+        this.writeConfigValue(rule, actual);
     }
 
     /**

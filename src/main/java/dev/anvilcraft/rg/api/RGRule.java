@@ -201,9 +201,9 @@ public record RGRule<T>(
             if (rgCodec.clazz() == Integer.class) {
                 return "-inf".equals(min) ? Integer.MIN_VALUE : (int) rgCodec.decode(min);
             } else if (rgCodec.clazz() == Double.class) {
-                return "-inf".equals(min) ? Double.MIN_VALUE : (double) rgCodec.decode(min);
+                return "-inf".equals(min) ? -Double.MAX_VALUE : (double) rgCodec.decode(min);
             } else if (rgCodec.clazz() == Float.class) {
-                return "-inf".equals(min) ? Float.MIN_VALUE : (float) rgCodec.decode(min);
+                return "-inf".equals(min) ? -Float.MAX_VALUE : (float) rgCodec.decode(min);
             } else if (rgCodec.clazz() == Short.class) {
                 return "-inf".equals(min) ? Short.MIN_VALUE : (short) rgCodec.decode(min);
             } else if (rgCodec.clazz() == Byte.class) {

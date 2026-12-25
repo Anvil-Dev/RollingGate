@@ -62,8 +62,9 @@ public class RGRuleManager {
     public RGRuleManager(String namespace, @NotNull RGEnvironment environment) {
         this.managerNamespace = namespace;
         this.environment = environment;
-        // 根据命名空间和环境确定全局配置文件路径
-        this.globalConfigPath = FMLPaths.CONFIGDIR.get().resolve("%s%s.json".formatted(namespace, this.environment.isClient() ? "_client" : ""));
+        Path configDir = FMLPaths.CONFIGDIR.get();
+        if (configDir == null) configDir = Path.of("config");
+        this.globalConfigPath = configDir.resolve("%s%s.json".formatted(namespace, this.environment.isClient() ? "_client" : ""));
     }
 
     /**
