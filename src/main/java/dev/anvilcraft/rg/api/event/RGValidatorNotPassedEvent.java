@@ -3,10 +3,9 @@ package dev.anvilcraft.rg.api.event;
 import dev.anvilcraft.rg.api.RGRule;
 import lombok.Getter;
 import net.neoforged.bus.api.Event;
-import net.neoforged.fml.event.IModBusEvent;
 
 @Getter
-public class RGValidatorNotPassedEvent<T> extends Event implements IModBusEvent {
+public class RGValidatorNotPassedEvent<T> extends Event {
     /**
      * 发生变更的规则。
      */

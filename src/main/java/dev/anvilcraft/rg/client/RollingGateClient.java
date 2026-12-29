@@ -68,6 +68,7 @@ public class RollingGateClient {
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoggingIn);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onIntegratedServerStopped);
+        NeoForge.EVENT_BUS.addListener(RGValidatorNotPassedEvent.class, RollingGateClient::onValidatorNotPassed);
     }
 
     public static void onRegisterHudLayers(final @NotNull RegisterHudLayersEvent event) {
@@ -109,8 +110,8 @@ public class RollingGateClient {
         });
     }
 
-    @SubscribeEvent
-    public <T> void onLoad(final @NotNull RGValidatorNotPassedEvent<T> event) {
+    public static void onValidatorNotPassed(final @NotNull RGValidatorNotPassedEvent<?> event) {
+        if (!event.getRule().environment().isClient()) return;
         RollingGateClient.CLIENT_RULE_MANAGER.reInit();
         RollingGateClient.CLIENT_RULE_MANAGER.writeConfigValue(event.getRule(), event.getOldValue());
     }

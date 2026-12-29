@@ -9,7 +9,7 @@ version = "${mod_version}"
 displayName = "${mod_name}"
 #updateJSONURL="https://change.me.example.invalid/updates.json"
 displayURL = "https://rg.anvilcraft.dev"
-logoFile="pack.png"
+iconFile="pack.png"
 authors = "${mod_authors}"
 description = '''${mod_description}'''
 
@@ -31,7 +31,28 @@ ordering = "NONE"
 side = "BOTH"
 
 [[dependencies."${mod_id}"]]
-modId = "anvillib"
+modId = "anvillib_codec"
+type = "required"
+versionRange = "[2.0.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+modId = "anvillib_util"
+type = "required"
+versionRange = "[2.0.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+modId = "anvillib_rendering"
+type = "required"
+versionRange = "[2.0.0,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies."${mod_id}"]]
+modId = "anvillib_network"
 type = "required"
 versionRange = "[2.0.0,)"
 ordering = "NONE"

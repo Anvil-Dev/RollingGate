@@ -14,7 +14,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,18 +29,18 @@ public class RGRuleManager {
     // 环境对象，用于确定当前环境（客户端或服务器）
     protected final RGEnvironment environment;
     // 存储规则的映射表
-    protected final Map<String, RGRule<?>> rules = new HashMap<>();
+    protected final Map<String, RGRule<?>> rules = new LinkedHashMap<>();
     // 管理器的命名空间
     protected final String managerNamespace;
     // 全局配置文件路径
     protected final Path globalConfigPath;
     // 全局配置映射表
-    protected final Map<RGRule<?>, Object> globalConfig = new HashMap<>();
+    protected final Map<RGRule<?>, Object> globalConfig = new LinkedHashMap<>();
     // 默认命名空间
     @Setter
     protected String namespace = "rolling_gate";
     // 存储规则类别的列表
-    protected final Set<String> categories = new HashSet<>();
+    protected final Set<String> categories = new LinkedHashSet<>();
 
     // 静态代码块，初始化Gson实例
     static {

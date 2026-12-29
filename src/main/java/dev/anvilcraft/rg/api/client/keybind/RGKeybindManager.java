@@ -10,8 +10,15 @@ import dev.anvilcraft.rg.api.client.RGClientProfileStore;
 import dev.anvilcraft.rg.api.client.hud.RGClientNotifier;
 import dev.anvilcraft.rg.client.RollingGateClient;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractCommandBlockEditScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
+import net.minecraft.client.gui.screens.inventory.BookEditScreen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
@@ -23,6 +30,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -40,6 +48,8 @@ public final class RGKeybindManager {
     private final Map<String, ChordKeybind> keybinds = new LinkedHashMap<>();
     private final Map<String, SavedBinding> savedOverrides = new LinkedHashMap<>();
     private final LinkedHashSet<Integer> pressedKeys = new LinkedHashSet<>();
+    private final Map<Integer, List<ChordKeybind>> deferredSinglePress = new HashMap<>();
+    private @Nullable Screen lastScreen = null;
     private boolean initialized = false;
     private boolean capturing = false;
 
@@ -66,6 +76,7 @@ public final class RGKeybindManager {
         NeoForge.EVENT_BUS.addListener(this::onScreenKeyReleasedPre);
         NeoForge.EVENT_BUS.addListener(this::onScreenMousePressedPre);
         NeoForge.EVENT_BUS.addListener(this::onScreenMouseReleasedPre);
+        NeoForge.EVENT_BUS.addListener(this::onClientTickPost);
         NeoForge.EVENT_BUS.addListener(this::onLoggingOut);
     }
 
@@ -157,6 +168,7 @@ public final class RGKeybindManager {
 
     public void clearPressedState() {
         this.pressedKeys.clear();
+        this.deferredSinglePress.clear();
         for (ChordKeybind kb : this.keybinds.values()) {
             kb.setActive(false);
         }
@@ -259,8 +271,38 @@ public final class RGKeybindManager {
         }
     }
 
+    private void onClientTickPost(@NotNull ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        Screen current = mc.gui != null ? mc.gui.screen() : null;
+        if (!mc.isWindowActive()) {
+            if (!this.pressedKeys.isEmpty() || !this.deferredSinglePress.isEmpty()) {
+                this.clearPressedState();
+            }
+            this.lastScreen = current;
+            return;
+        }
+        if (current != this.lastScreen) {
+            this.lastScreen = current;
+            this.clearPressedState();
+        }
+    }
+
+    private static boolean isTypingInTextInput(@Nullable Screen screen) {
+        if (screen == null) return false;
+        if (screen instanceof ChatScreen
+            || screen instanceof AbstractSignEditScreen
+            || screen instanceof AbstractCommandBlockEditScreen
+            || screen instanceof BookEditScreen) {
+            return true;
+        }
+        return screen.getFocused() instanceof EditBox editBox && editBox.canConsumeInput();
+    }
+
     private void onScreenKeyPressedPre(@NotNull ScreenEvent.KeyPressed.Pre event) {
         if (this.capturing) return;
+        if (isTypingInTextInput(event.getScreen())) {
+            return;
+        }
         if (this.handleKeyStateChange(event.getKey(), true, true)) {
             event.setCanceled(true);
         }
@@ -268,6 +310,12 @@ public final class RGKeybindManager {
 
     private void onScreenKeyReleasedPre(@NotNull ScreenEvent.KeyReleased.Pre event) {
         if (this.capturing) return;
+        if (isTypingInTextInput(event.getScreen())) {
+            int normalized = ChordKeybind.normalizeKeyCode(event.getKey());
+            this.pressedKeys.remove(normalized);
+            this.deferredSinglePress.remove(normalized);
+            return;
+        }
         if (this.handleKeyStateChange(event.getKey(), false, true)) {
             event.setCanceled(true);
         }
@@ -294,6 +342,24 @@ public final class RGKeybindManager {
     }
 
     /**
+     * Returns whether {@code singleKey} is used as part of any multi-key chord in the current context.
+     */
+    private boolean isPrefixOfAnyMultiKeyChord(int singleKey, boolean inGui) {
+        for (ChordKeybind other : this.keybinds.values()) {
+            if (other.isUnbound() || other.getKeys().size() <= 1) continue;
+            if (!other.getContext().matches(inGui)) continue;
+            if (other.isOrdered()) {
+                if (other.getKeys().getFirst() == singleKey) {
+                    return true;
+                }
+            } else if (other.getKeys().contains(singleKey)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Updates pressed-key state and dispatches matching keybinds.
      *
      * @return {@code true} if any triggered keybind requested {@link ChordKeybind#isCancelFurther()}.
@@ -314,6 +380,7 @@ public final class RGKeybindManager {
 
         List<Integer> held = new ArrayList<>(this.pressedKeys);
         boolean shouldCancel = false;
+        boolean multiKeyTriggered = false;
 
         // Evaluate longer chords first so multi-key chords take priority over single-key bindings
         List<ChordKeybind> sorted = new ArrayList<>(this.keybinds.values());
@@ -326,11 +393,28 @@ public final class RGKeybindManager {
             boolean wasActive = kb.isActive();
 
             if (matchedNow && !wasActive) {
+                if (multiKeyTriggered && kb.getKeys().size() == 1) {
+                    // A multi-key chord already consumed this press
+                    continue;
+                }
                 kb.setActive(true);
+                if (kb.getKeys().size() > 1) {
+                    // Cancel any deferred single-key actions for keys participating in this chord
+                    for (int k : kb.getKeys()) {
+                        this.deferredSinglePress.remove(k);
+                    }
+                    multiKeyTriggered = true;
+                }
                 if (kb.getTriggerMode() == TriggerMode.PRESS || kb.getTriggerMode() == TriggerMode.BOTH) {
-                    boolean handled = kb.invokeCallback();
-                    if (handled && kb.isCancelFurther()) {
-                        shouldCancel = true;
+                    if (kb.getKeys().size() == 1 && kb.getTriggerMode() == TriggerMode.PRESS
+                        && this.isPrefixOfAnyMultiKeyChord(kb.getKeys().getFirst(), inGui)) {
+                        // Defer single-key PRESS action until key release so multi-key chords sharing this leader can fire cleanly
+                        this.deferredSinglePress.computeIfAbsent(kb.getKeys().getFirst(), k -> new ArrayList<>()).add(kb);
+                    } else {
+                        boolean handled = kb.invokeCallback();
+                        if (handled && kb.isCancelFurther()) {
+                            shouldCancel = true;
+                        }
                     }
                 }
             } else if (!matchedNow && wasActive) {
@@ -339,6 +423,21 @@ public final class RGKeybindManager {
                     boolean handled = kb.invokeCallback();
                     if (handled && kb.isCancelFurther()) {
                         shouldCancel = true;
+                    }
+                }
+            }
+        }
+
+        // Fire deferred single-key bindings on key release if no multi-key chord consumed them
+        if (!pressed) {
+            List<ChordKeybind> deferred = this.deferredSinglePress.remove(normalized);
+            if (deferred != null && !deferred.isEmpty()) {
+                for (ChordKeybind kb : deferred) {
+                    if (kb.getContext().matches(inGui)) {
+                        boolean handled = kb.invokeCallback();
+                        if (handled && kb.isCancelFurther()) {
+                            shouldCancel = true;
+                        }
                     }
                 }
             }

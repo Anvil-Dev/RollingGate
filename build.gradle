@@ -85,7 +85,40 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 
 
 dependencies {
-    api "dev.anvilcraft.lib:anvillib-neoforge-26.4:2.0.1+snapshot.765"
+    api "dev.anvilcraft.lib:anvillib-codec-neoforge-26.4:${anvillib_version}"
+    api "dev.anvilcraft.lib:anvillib-util-neoforge-26.4:${anvillib_version}"
+    api "dev.anvilcraft.lib:anvillib-rendering-neoforge-26.4:${anvillib_version}"
+    api "dev.anvilcraft.lib:anvillib-network-neoforge-26.4:${anvillib_version}"
+
+    jarJar("dev.anvilcraft.lib:anvillib-codec-neoforge-26.4:${anvillib_version}:slim") {
+        transitive = false
+        version {
+            strictly "[2.0.0,)"
+            prefer "${anvillib_version}"
+        }
+    }
+    jarJar("dev.anvilcraft.lib:anvillib-util-neoforge-26.4:${anvillib_version}:slim") {
+        transitive = false
+        version {
+            strictly "[2.0.0,)"
+            prefer "${anvillib_version}"
+        }
+    }
+    jarJar("dev.anvilcraft.lib:anvillib-rendering-neoforge-26.4:${anvillib_version}:slim") {
+        transitive = false
+        version {
+            strictly "[2.0.0,)"
+            prefer "${anvillib_version}"
+        }
+    }
+    jarJar("dev.anvilcraft.lib:anvillib-network-neoforge-26.4:${anvillib_version}:slim") {
+        transitive = false
+        version {
+            strictly "[2.0.0,)"
+            prefer "${anvillib_version}"
+        }
+    }
+
     testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }

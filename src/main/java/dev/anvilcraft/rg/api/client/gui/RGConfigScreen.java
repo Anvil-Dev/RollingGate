@@ -20,6 +20,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,7 +45,7 @@ public class RGConfigScreen extends Screen {
     private static final String TAB_HOTKEYS = "__hotkeys__";
 
     private static final int HEADER_HEIGHT = 36;
-    private static final int TAB_BAR_HEIGHT = 26;
+    private static final int TAB_ROW_HEIGHT = 24;
     private static final int FOOTER_HEIGHT = 32;
     private static final int ROW_HEIGHT = 26;
 
@@ -54,6 +55,8 @@ public class RGConfigScreen extends Screen {
     private String selectedTab = TAB_ALL;
     private String searchQuery = "";
     private int scrollOffset = 0;
+    private int tabBarHeight = 26;
+    private int modBtnX = 0;
 
     private @Nullable EditBox searchBox;
     private @Nullable ChordKeybind capturingKeybind;
@@ -117,6 +120,9 @@ public class RGConfigScreen extends Screen {
     }
 
     private void rebuildLayout() {
+        int prevCursor = this.searchBox != null ? this.searchBox.getCursorPosition() : this.searchQuery.length();
+        boolean wasSearchFocused = this.searchBox != null && this.getFocused() == this.searchBox;
+
         this.clearWidgets();
         this.visibleLabels.clear();
 
@@ -124,11 +130,13 @@ public class RGConfigScreen extends Screen {
         int left = (this.width - contentWidth) / 2;
 
         // Top bar: namespace switcher + search bar
-        int searchWidth = Math.min(200, Math.max(110, contentWidth / 3));
+        int searchWidth = Math.min(180, Math.max(96, contentWidth / 3));
         int searchX = left + contentWidth - searchWidth;
         this.searchBox = new EditBox(this.font, searchX, 8, searchWidth, 20, Component.translatableWithFallback("rolling_gate.gui.search", "Search..."));
         this.searchBox.setHint(Component.translatableWithFallback("rolling_gate.gui.search", "Search...").withStyle(ChatFormatting.DARK_GRAY));
         this.searchBox.setValue(this.searchQuery);
+        this.searchBox.setCursorPosition(Math.min(prevCursor, this.searchQuery.length()));
+        this.searchBox.setHighlightPos(this.searchBox.getCursorPosition());
         this.searchBox.setResponder(val -> {
             if (!Objects.equals(this.searchQuery, val)) {
                 this.searchQuery = val;
@@ -140,11 +148,19 @@ public class RGConfigScreen extends Screen {
             }
         });
         this.addRenderableWidget(this.searchBox);
+        if (wasSearchFocused) {
+            this.setFocused(this.searchBox);
+        }
 
+        this.modBtnX = searchX;
         if (this.namespaces.size() > 1) {
-            int nsBtnWidth = Math.min(140, Math.max(90, contentWidth - searchWidth - 150));
+            String modDisplayName = resolveModDisplayName(this.selectedNamespace);
+            int maxNsW = Math.max(84, contentWidth - searchWidth - 110);
+            int nsBtnWidth = Math.min(150, maxNsW);
+            this.modBtnX = searchX - nsBtnWidth - 6;
+            String clippedMod = this.font.plainSubstrByWidth(modDisplayName, Math.max(36, nsBtnWidth - 12));
             Button nsBtn = Button.builder(
-                Component.literal("Mod: " + this.selectedNamespace),
+                Component.literal(clippedMod),
                 b -> {
                     int nextIdx = (this.namespaces.indexOf(this.selectedNamespace) + 1) % this.namespaces.size();
                     this.selectedNamespace = this.namespaces.get(nextIdx);
@@ -152,11 +168,13 @@ public class RGConfigScreen extends Screen {
                     this.scrollOffset = 0;
                     this.rebuildLayout();
                 }
-            ).bounds(searchX - nsBtnWidth - 6, 8, nsBtnWidth, 20).build();
+            ).bounds(this.modBtnX, 8, nsBtnWidth, 20)
+                .tooltip(Tooltip.create(Component.literal(modDisplayName + " (" + this.selectedNamespace + ")")))
+                .build();
             this.addRenderableWidget(nsBtn);
         }
 
-        // Category tab bar
+        // Category tab bar (wraps cleanly across rows so Hotkeys and all categories are always visible)
         List<String> tabs = new ArrayList<>();
         tabs.add(TAB_ALL);
         tabs.addAll(RollingGateClient.CLIENT_RULE_MANAGER.getCategoriesForNamespace(this.selectedNamespace));
@@ -167,11 +185,14 @@ public class RGConfigScreen extends Screen {
 
         int tabX = left;
         int tabY = HEADER_HEIGHT + 3;
+        int tabRows = 1;
         for (String tab : tabs) {
             Component label = formatTabLabel(tab);
-            int tabW = Math.max(52, this.font.width(label) + 16);
-            if (tabX + tabW > left + contentWidth) {
-                break;
+            int tabW = Math.min(contentWidth, Math.max(46, this.font.width(label) + 14));
+            if (tabX > left && tabX + tabW > left + contentWidth) {
+                tabX = left;
+                tabY += TAB_ROW_HEIGHT;
+                tabRows++;
             }
             boolean isSelected = tab.equals(this.selectedTab);
             Button tabBtn = Button.builder(
@@ -187,9 +208,10 @@ public class RGConfigScreen extends Screen {
             this.addRenderableWidget(tabBtn);
             tabX += tabW + 4;
         }
+        this.tabBarHeight = tabRows * TAB_ROW_HEIGHT + 2;
 
         // Content rows
-        int listTop = HEADER_HEIGHT + TAB_BAR_HEIGHT + 6;
+        int listTop = HEADER_HEIGHT + this.tabBarHeight + 6;
         int listBottom = this.height - FOOTER_HEIGHT - 6;
         int visibleHeight = Math.max(ROW_HEIGHT, listBottom - listTop);
 
@@ -212,6 +234,12 @@ public class RGConfigScreen extends Screen {
         ).bounds(left + contentWidth - 96, footerY, 96, 20).build());
     }
 
+    private static String resolveModDisplayName(@NotNull String namespace) {
+        return ModList.get().getModContainerById(namespace)
+            .map(c -> c.getModInfo().getDisplayName())
+            .orElse(namespace);
+    }
+
     private void buildRuleRows(int left, int contentWidth, int listTop, int listBottom, int visibleHeight) {
         List<RGRule<?>> rules = getFilteredRules();
         this.totalContentHeight = rules.size() * ROW_HEIGHT;
@@ -225,7 +253,7 @@ public class RGConfigScreen extends Screen {
 
         for (int i = 0; i < rules.size(); i++) {
             int rowY = listTop + i * ROW_HEIGHT - this.scrollOffset;
-            if (rowY + ROW_HEIGHT < listTop || rowY > listBottom - 20) {
+            if (rowY < listTop || rowY + 20 > listBottom) {
                 continue;
             }
             RGRule<?> rule = rules.get(i);
@@ -242,8 +270,6 @@ public class RGConfigScreen extends Screen {
             }
             this.visibleLabels.add(new RowLabel(nameComp, left + 4, rowY + 6, controlX - left - 12, swatchColor, controlX - 22, rowY + 2));
 
-            addRuleControl(rule, controlX, rowY, controlW, tooltip);
-
             boolean isDefault = Objects.equals(rule.getValue(), rule.defaultValue());
             Button resetBtn = Button.builder(
                 Component.translatableWithFallback("rolling_gate.gui.reset", "Reset"),
@@ -253,12 +279,14 @@ public class RGConfigScreen extends Screen {
                 }
             ).bounds(resetX, rowY, resetW, 20).build();
             resetBtn.active = !isDefault;
+
+            addRuleControl(rule, controlX, rowY, controlW, tooltip, resetBtn);
             this.addRenderableWidget(resetBtn);
         }
     }
 
     @SuppressWarnings("unchecked")
-    private void addRuleControl(RGRule<?> rule, int x, int y, int width, Tooltip tooltip) {
+    private void addRuleControl(RGRule<?> rule, int x, int y, int width, Tooltip tooltip, Button resetBtn) {
         Class<?> type = rule.codec().clazz();
         ClientRGRuleManager manager = RollingGateClient.CLIENT_RULE_MANAGER;
 
@@ -334,6 +362,7 @@ public class RGConfigScreen extends Screen {
                     try {
                         rule.setFieldValue(encoded);
                         manager.onRuleChange(rule, null, rule.getValue());
+                        resetBtn.active = !Objects.equals(rule.getValue(), rule.defaultValue());
                     } catch (Exception ignored) {
                     }
                 }
@@ -351,6 +380,7 @@ public class RGConfigScreen extends Screen {
                     rule.setFieldValue(val);
                     manager.onRuleChange(rule, null, rule.getValue());
                     box.setTextColor(0xFFE0E0E0);
+                    resetBtn.active = !Objects.equals(rule.getValue(), rule.defaultValue());
                 } catch (Exception e) {
                     box.setTextColor(0xFFF87171);
                 }
@@ -374,7 +404,7 @@ public class RGConfigScreen extends Screen {
 
         for (int i = 0; i < keybinds.size(); i++) {
             int rowY = listTop + i * ROW_HEIGHT - this.scrollOffset;
-            if (rowY + ROW_HEIGHT < listTop || rowY > listBottom - 20) {
+            if (rowY < listTop || rowY + 20 > listBottom) {
                 continue;
             }
             ChordKeybind kb = keybinds.get(i);
@@ -582,21 +612,27 @@ public class RGConfigScreen extends Screen {
         // Header bar
         graphics.fill(0, 0, this.width, HEADER_HEIGHT, 0xEE18202D);
         // Tab bar
-        graphics.fill(0, HEADER_HEIGHT, this.width, HEADER_HEIGHT + TAB_BAR_HEIGHT, 0xDD141B26);
+        graphics.fill(0, HEADER_HEIGHT, this.width, HEADER_HEIGHT + this.tabBarHeight, 0xDD141B26);
         // Footer bar
         graphics.fill(0, this.height - FOOTER_HEIGHT, this.width, this.height, 0xEE18202D);
         // Dividers
         graphics.fill(0, HEADER_HEIGHT, this.width, HEADER_HEIGHT + 1, 0xFF334155);
-        graphics.fill(0, HEADER_HEIGHT + TAB_BAR_HEIGHT, this.width, HEADER_HEIGHT + TAB_BAR_HEIGHT + 1, 0xFF334155);
+        graphics.fill(0, HEADER_HEIGHT + this.tabBarHeight, this.width, HEADER_HEIGHT + this.tabBarHeight + 1, 0xFF334155);
         graphics.fill(0, this.height - FOOTER_HEIGHT, this.width, this.height - FOOTER_HEIGHT + 1, 0xFF334155);
 
         int contentWidth = Math.min(620, this.width - 28);
         int left = (this.width - contentWidth) / 2;
 
-        // Title
-        graphics.text(this.font, this.title, left, 14, 0xFFF1F5F9, true);
+        // Title (clipped cleanly before mod switcher / search box)
+        int maxTitleW = Math.max(40, this.modBtnX - left - 8);
+        String clippedTitle = this.font.plainSubstrByWidth(this.title.getString(), maxTitleW);
+        graphics.text(this.font, clippedTitle, left, 14, 0xFFF1F5F9, true);
 
-        // Row labels & color swatches
+        int listTop = HEADER_HEIGHT + this.tabBarHeight + 6;
+        int listBottom = this.height - FOOTER_HEIGHT - 6;
+
+        // Row labels & color swatches clipped inside list viewport
+        graphics.enableScissor(left - 2, listTop, left + contentWidth + 2, listBottom);
         for (RowLabel label : this.visibleLabels) {
             String raw = label.text().getString();
             String clipped = this.font.plainSubstrByWidth(raw, Math.max(40, label.maxWidth()));
@@ -608,10 +644,9 @@ public class RGConfigScreen extends Screen {
                 graphics.fill(sx, sy, sx + 16, sy + 16, label.swatchColor());
             }
         }
+        graphics.disableScissor();
 
         // Scrollbar indicator
-        int listTop = HEADER_HEIGHT + TAB_BAR_HEIGHT + 6;
-        int listBottom = this.height - FOOTER_HEIGHT - 6;
         int visibleHeight = Math.max(1, listBottom - listTop);
         if (this.totalContentHeight > visibleHeight) {
             int barX = left + contentWidth + 4;
@@ -633,6 +668,7 @@ public class RGConfigScreen extends Screen {
     @Override
     public void onClose() {
         this.stopCapturing(false);
+        RollingGateClient.CLIENT_RULE_MANAGER.saveAllSpecs();
         RGKeybindManager.getInstance().save();
         if (this.minecraft != null) {
             this.minecraft.gui.setScreen(this.parent);

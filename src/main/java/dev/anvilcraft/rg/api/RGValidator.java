@@ -207,7 +207,7 @@ public interface RGValidator<T> {
          */
         @Override
         public Set<String> getSet() {
-            return Set.of("ops", "true", "false", "1", "2", "3", "4");
+            return Set.of("ops", "true", "false", "0", "1", "2", "3", "4");
         }
 
         /**

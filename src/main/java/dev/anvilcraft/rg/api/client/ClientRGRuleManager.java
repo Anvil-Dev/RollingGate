@@ -243,6 +243,26 @@ public class ClientRGRuleManager extends RGRuleManager {
         Object converted = toConfigSpecValue(rule, typedValue);
         if (converted != null && !converted.equals(configValue.get())) {
             configValue.set(converted);
+            saveSpecSafely(spec);
+        }
+    }
+
+    /**
+     * Persists all currently loaded client {@link ModConfigSpec}s to disk.
+     */
+    public void saveAllSpecs() {
+        for (ModConfigSpec spec : this.specMap.values()) {
+            if (spec != null && spec.isLoaded()) {
+                saveSpecSafely(spec);
+            }
+        }
+    }
+
+    private static void saveSpecSafely(@NotNull ModConfigSpec spec) {
+        try {
+            spec.save();
+        } catch (NullPointerException | UnsupportedOperationException ignored) {
+            // In-memory configs without a backing file (e.g. unit tests) cannot be flushed to disk.
         }
     }
 

@@ -309,7 +309,7 @@ public record RGRule<T>(
      */
     public static @NotNull String caseToSnake(@NotNull String str) {
         // 使用正则表达式匹配驼峰命名法中的大写字母，并在其前添加下划线，然后将整个字符串转换为小写
-        return str.replaceAll("([a-z])([A-Z]+)", "$1_$2").toLowerCase();
+        return str.replaceAll("([a-z0-9])([A-Z]+)", "$1_$2").toLowerCase();
     }
 
     /**

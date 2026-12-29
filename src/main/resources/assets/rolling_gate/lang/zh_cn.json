@@ -14,6 +14,8 @@
 
   "rolling_gate.rolling_gate.rule.language": "语言",
   "rolling_gate.rolling_gate.rule.language.desc": "设置卷帘门的默认语言",
+  "rolling_gate.rolling_gate.rule.window_resizable": "窗口大小可变",
+  "rolling_gate.rolling_gate.rule.window_resizable.desc": "允许自由调整游戏窗口大小",
 
   "rolling_gate.command.root.version": "版本: %s",
   "rolling_gate.command.reload.success": "重载成功!",
