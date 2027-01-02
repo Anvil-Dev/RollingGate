@@ -87,20 +87,21 @@ public final class RGClientNotifier implements HudLayer {
     }
 
     /**
-     * Shows both an action-bar message and a stacked HUD toast for a boolean feature toggle.
+     * Shows a stacked HUD toast for a boolean feature toggle (avoids duplicating the message on the action bar).
      */
     public static void notifyToggle(@NotNull Component featureName, boolean enabled) {
-        Component state = Component.literal(enabled ? "ON" : "OFF")
-            .withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED);
+        Component state = Component.translatableWithFallback(
+            enabled ? "rolling_gate.gui.state.on" : "rolling_gate.gui.state.off",
+            enabled ? "ON" : "OFF"
+        ).withStyle(enabled ? ChatFormatting.GREEN : ChatFormatting.RED);
         Component message = featureName.copy()
             .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
             .append(state);
-        actionBar(message);
         toast(message, enabled ? COLOR_ENABLED : COLOR_DISABLED);
     }
 
     /**
-     * Shows both an action-bar message and a stacked HUD toast for a boolean feature toggle.
+     * Shows a stacked HUD toast for a boolean feature toggle.
      */
     public static void notifyToggle(@NotNull String featureName, boolean enabled) {
         notifyToggle(Component.literal(featureName), enabled);
@@ -118,7 +119,6 @@ public final class RGClientNotifier implements HudLayer {
         Component message = ruleName.copy()
             .append(Component.literal(": ").withStyle(ChatFormatting.GRAY))
             .append(Component.literal(String.valueOf(newValue)).withStyle(ChatFormatting.AQUA));
-        actionBar(message);
         toast(message, COLOR_INFO);
     }
 

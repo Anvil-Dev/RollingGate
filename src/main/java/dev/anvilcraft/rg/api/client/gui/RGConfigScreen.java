@@ -158,7 +158,8 @@ public class RGConfigScreen extends Screen {
             int maxNsW = Math.max(84, contentWidth - searchWidth - 110);
             int nsBtnWidth = Math.min(150, maxNsW);
             this.modBtnX = searchX - nsBtnWidth - 6;
-            String clippedMod = this.font.plainSubstrByWidth(modDisplayName, Math.max(36, nsBtnWidth - 12));
+            String suffix = " ▾";
+            String clippedMod = this.font.plainSubstrByWidth(modDisplayName, Math.max(24, nsBtnWidth - 12 - this.font.width(suffix))) + suffix;
             Button nsBtn = Button.builder(
                 Component.literal(clippedMod),
                 b -> {
@@ -169,7 +170,12 @@ public class RGConfigScreen extends Screen {
                     this.rebuildLayout();
                 }
             ).bounds(this.modBtnX, 8, nsBtnWidth, 20)
-                .tooltip(Tooltip.create(Component.literal(modDisplayName + " (" + this.selectedNamespace + ")")))
+                .tooltip(Tooltip.create(Component.translatableWithFallback(
+                    "rolling_gate.gui.switch_mod_tooltip",
+                    "%s (%s)\nClick to switch mod",
+                    modDisplayName,
+                    this.selectedNamespace
+                )))
                 .build();
             this.addRenderableWidget(nsBtn);
         }
@@ -259,10 +265,16 @@ public class RGConfigScreen extends Screen {
             RGRule<?> rule = rules.get(i);
             Component nameComp = Component.translatableWithFallback(rule.getNameTranslationKey(), rule.name());
             Component descComp = Component.translatableWithFallback(rule.getDescriptionTranslationKey(), "");
-            String tooltipText = descComp.getString().isEmpty()
-                ? "Default: " + rule.defaultValue()
-                : descComp.getString() + "\nDefault: " + rule.defaultValue();
-            Tooltip tooltip = Tooltip.create(Component.literal(tooltipText));
+            String defaultDisplay = formatRuleValueForDisplay(rule, rule.defaultValue());
+            Component defaultLine = Component.translatableWithFallback(
+                "rolling_gate.gui.default_value",
+                "Default: %s",
+                defaultDisplay
+            );
+            Component tooltipComp = descComp.getString().isEmpty()
+                ? defaultLine
+                : descComp.copy().append(Component.literal("\n")).append(defaultLine);
+            Tooltip tooltip = Tooltip.create(tooltipComp);
 
             Integer swatchColor = null;
             if (rule.codec().clazz() == String.class) {
@@ -293,8 +305,10 @@ public class RGConfigScreen extends Screen {
         if (type == Boolean.class) {
             RGRule<Boolean> boolRule = (RGRule<Boolean>) rule;
             boolean current = Boolean.TRUE.equals(boolRule.getValue());
-            Component label = Component.literal(current ? "ON" : "OFF")
-                .withStyle(current ? ChatFormatting.GREEN : ChatFormatting.RED);
+            Component label = Component.translatableWithFallback(
+                current ? "rolling_gate.gui.state.on" : "rolling_gate.gui.state.off",
+                current ? "ON" : "OFF"
+            ).withStyle(style -> style.withColor(current ? 0xFF55FF55 : 0xFFFF6B6B));
             Button toggle = Button.builder(label, b -> {
                 manager.setRuleValue(boolRule, !current);
                 this.rebuildLayout();
@@ -305,7 +319,7 @@ public class RGConfigScreen extends Screen {
             List<String> current = listRule.getValue();
             int count = current != null ? current.size() : 0;
             Button editBtn = Button.builder(
-                Component.literal("Edit List (" + count + ")"),
+                Component.translatableWithFallback("rolling_gate.gui.edit_list", "Edit List (%s)", count),
                 b -> {
                     if (this.minecraft != null) {
                         this.minecraft.gui.setScreen(new RGStringListEditorScreen(this, listRule));
@@ -316,8 +330,9 @@ public class RGConfigScreen extends Screen {
         } else if (rule.onlyAllowed() || (rule.allowed().length > 0 && type != Boolean.class)) {
             String[] allowed = rule.allowed();
             String currentStr = rule.codec().forceEncode(rule.getValue());
+            Component displayComp = formatEnumValue(rule, currentStr != null ? currentStr : "");
             Button cycleBtn = Button.builder(
-                Component.literal(currentStr != null ? currentStr : "").withStyle(ChatFormatting.AQUA),
+                displayComp.copy().withStyle(ChatFormatting.AQUA),
                 b -> {
                     if (allowed.length == 0) return;
                     int idx = 0;
@@ -412,10 +427,12 @@ public class RGConfigScreen extends Screen {
 
             boolean isCapturingThis = kb == this.capturingKeybind;
             Component bindLabel = isCapturingThis
-                ? Component.literal(this.capturedKeys.isEmpty() ? "> Press keys... <" : formatKeyList(this.capturedKeys))
+                ? (this.capturedKeys.isEmpty()
+                    ? Component.translatableWithFallback("rolling_gate.gui.hotkey.capturing", "> Press keys... <")
+                    : Component.literal(formatKeyList(this.capturedKeys)))
                     .withStyle(ChatFormatting.YELLOW)
                 : Component.literal(kb.getKeysDisplayString())
-                    .withStyle(kb.isUnbound() ? ChatFormatting.DARK_GRAY : ChatFormatting.WHITE);
+                    .withStyle(kb.isUnbound() ? ChatFormatting.GRAY : ChatFormatting.WHITE);
 
             Button bindBtn = Button.builder(bindLabel, b -> {
                 if (this.capturingKeybind == kb) {
@@ -424,19 +441,27 @@ public class RGConfigScreen extends Screen {
                     this.startCapturing(kb);
                 }
             }).bounds(bindX, rowY, bindW, 20)
-                .tooltip(Tooltip.create(Component.literal("Click to record a key chord. Press ESC to clear, Enter or click again to save.\nID: " + kb.getId())))
+                .tooltip(Tooltip.create(Component.translatableWithFallback(
+                    "rolling_gate.gui.hotkey.tooltip",
+                    "Click to record a key chord.\nESC: cancel  Backspace/Delete: clear\nEnter or click again: save\nID: %s",
+                    kb.getId()
+                )))
                 .build();
             this.addRenderableWidget(bindBtn);
 
+            String ctxKey = "rolling_gate.gui.hotkey.context." + kb.getContext().name().toLowerCase(Locale.ROOT);
             Button ctxBtn = Button.builder(
-                Component.literal(kb.getContext().name()).withStyle(ChatFormatting.AQUA),
+                Component.translatableWithFallback(ctxKey, kb.getContext().name()).withStyle(ChatFormatting.AQUA),
                 b -> {
                     kb.setContext(kb.getContext().next());
                     RGKeybindManager.getInstance().save();
                     this.rebuildLayout();
                 }
             ).bounds(ctxX, rowY, ctxW, 20)
-                .tooltip(Tooltip.create(Component.literal("Trigger context: INGAME / GUI / ANY")))
+                .tooltip(Tooltip.create(Component.translatableWithFallback(
+                    "rolling_gate.gui.hotkey.context_tooltip",
+                    "Trigger context: INGAME / GUI / ANY"
+                )))
                 .build();
             this.addRenderableWidget(ctxBtn);
 
@@ -546,6 +571,25 @@ public class RGConfigScreen extends Screen {
         return Component.translatableWithFallback("rolling_gate.category." + tab, tab.toUpperCase(Locale.ROOT));
     }
 
+    private static String formatRuleValueForDisplay(RGRule<?> rule, Object value) {
+        if (value instanceof Boolean b) {
+            return Component.translatableWithFallback(
+                b ? "rolling_gate.gui.state.on" : "rolling_gate.gui.state.off",
+                b ? "ON" : "OFF"
+            ).getString();
+        }
+        String raw = String.valueOf(value);
+        if (rule.onlyAllowed() || (rule.allowed().length > 0 && rule.codec().clazz() != Boolean.class)) {
+            return formatEnumValue(rule, raw).getString();
+        }
+        return raw;
+    }
+
+    private static Component formatEnumValue(RGRule<?> rule, String raw) {
+        String key = rule.namespace() + ".enum." + rule.serialize() + "." + raw.toLowerCase(Locale.ROOT);
+        return Component.translatableWithFallback(key, raw);
+    }
+
     private static String formatKeyList(LinkedHashSet<Integer> keys) {
         StringBuilder sb = new StringBuilder();
         for (int k : keys) {
@@ -560,6 +604,10 @@ public class RGConfigScreen extends Screen {
         if (this.capturingKeybind != null) {
             int key = event.key();
             if (key == InputConstants.KEY_ESCAPE) {
+                this.stopCapturing(false);
+                return true;
+            }
+            if (key == InputConstants.KEY_BACKSPACE || key == InputConstants.KEY_DELETE) {
                 this.capturingKeybind.clearKeys();
                 RGKeybindManager.getInstance().save();
                 this.stopCapturing(false);

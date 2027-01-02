@@ -47,5 +47,21 @@
   "rolling_gate.gui.tab.all": "All",
   "rolling_gate.gui.tab.hotkeys": "Hotkeys",
   "rolling_gate.gui.list.add": "+ Add",
-  "rolling_gate.gui.list.empty": "No entries. Click '+ Add' to add one."
+  "rolling_gate.gui.list.empty": "No entries. Click '+ Add' to add one.",
+  "rolling_gate.gui.list.entry": "Entry %s",
+  "rolling_gate.gui.list.remove": "Remove",
+  "rolling_gate.gui.list.move_up": "Move Up",
+  "rolling_gate.gui.list.move_down": "Move Down",
+  "rolling_gate.gui.state.on": "ON",
+  "rolling_gate.gui.state.off": "OFF",
+  "rolling_gate.gui.edit_list": "Edit List (%s)",
+  "rolling_gate.gui.default_value": "Default: %s",
+  "rolling_gate.gui.switch_mod_tooltip": "%s (%s)\nClick to switch mod",
+  "rolling_gate.gui.hotkey.none": "None",
+  "rolling_gate.gui.hotkey.capturing": "> Press keys... <",
+  "rolling_gate.gui.hotkey.tooltip": "Click to record a key chord.\nESC: cancel  Backspace/Delete: clear\nEnter or click again: save\nID: %s",
+  "rolling_gate.gui.hotkey.context.ingame": "INGAME",
+  "rolling_gate.gui.hotkey.context.gui": "GUI",
+  "rolling_gate.gui.hotkey.context.any": "ANY",
+  "rolling_gate.gui.hotkey.context_tooltip": "Trigger context: INGAME / GUI / ANY"
 }

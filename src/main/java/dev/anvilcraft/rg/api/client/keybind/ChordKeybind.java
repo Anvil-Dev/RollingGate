@@ -273,7 +273,7 @@ public final class ChordKeybind {
 
     public @NotNull String getKeysDisplayString() {
         if (this.keys.isEmpty()) {
-            return "None";
+            return Component.translatableWithFallback("rolling_gate.gui.hotkey.none", "None").getString();
         }
         return this.keys.stream().map(ChordKeybind::formatKeyCode).collect(Collectors.joining(" + "));
     }

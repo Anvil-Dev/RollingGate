@@ -47,5 +47,21 @@
   "rolling_gate.gui.tab.all": "全部",
   "rolling_gate.gui.tab.hotkeys": "快捷键",
   "rolling_gate.gui.list.add": "+ 添加",
-  "rolling_gate.gui.list.empty": "暂无条目，点击“+ 添加”新增。"
+  "rolling_gate.gui.list.empty": "暂无条目，点击“+ 添加”新增。",
+  "rolling_gate.gui.list.entry": "条目 %s",
+  "rolling_gate.gui.list.remove": "移除",
+  "rolling_gate.gui.list.move_up": "上移",
+  "rolling_gate.gui.list.move_down": "下移",
+  "rolling_gate.gui.state.on": "开",
+  "rolling_gate.gui.state.off": "关",
+  "rolling_gate.gui.edit_list": "编辑列表 (%s)",
+  "rolling_gate.gui.default_value": "默认值: %s",
+  "rolling_gate.gui.switch_mod_tooltip": "%s (%s)\n点击切换模组",
+  "rolling_gate.gui.hotkey.none": "未绑定",
+  "rolling_gate.gui.hotkey.capturing": "> 请按下按键… <",
+  "rolling_gate.gui.hotkey.tooltip": "点击录制组合键\nESC：取消  Backspace/Delete：清除\nEnter 或再次点击：保存\nID: %s",
+  "rolling_gate.gui.hotkey.context.ingame": "游戏内",
+  "rolling_gate.gui.hotkey.context.gui": "界面",
+  "rolling_gate.gui.hotkey.context.any": "全局",
+  "rolling_gate.gui.hotkey.context_tooltip": "触发作用域：游戏内 / 界面 / 全局"
 }
