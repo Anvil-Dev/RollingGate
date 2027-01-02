@@ -45,13 +45,14 @@ public final class RGKeybindManager {
     private static final String KEYBINDS_FILE = "keybinds.json";
     private static final RGKeybindManager INSTANCE = new RGKeybindManager();
 
+    private final Object registryLock = new Object();
     private final Map<String, ChordKeybind> keybinds = new LinkedHashMap<>();
     private final Map<String, SavedBinding> savedOverrides = new LinkedHashMap<>();
     private final LinkedHashSet<Integer> pressedKeys = new LinkedHashSet<>();
     private final Map<Integer, List<ChordKeybind>> deferredSinglePress = new HashMap<>();
     private @Nullable Screen lastScreen = null;
     private boolean initialized = false;
-    private boolean capturing = false;
+    private volatile boolean capturing = false;
 
     private RGKeybindManager() {
     }
@@ -65,19 +66,25 @@ public final class RGKeybindManager {
      * Called automatically by {@link RollingGateClient}.
      */
     public void init() {
-        if (this.initialized) {
-            return;
+        boolean shouldRegisterListeners;
+        synchronized (this.registryLock) {
+            if (this.initialized) {
+                return;
+            }
+            this.initialized = true;
+            this.load();
+            shouldRegisterListeners = true;
         }
-        this.initialized = true;
-        this.load();
-        NeoForge.EVENT_BUS.addListener(this::onKeyInput);
-        NeoForge.EVENT_BUS.addListener(this::onMouseInputPre);
-        NeoForge.EVENT_BUS.addListener(this::onScreenKeyPressedPre);
-        NeoForge.EVENT_BUS.addListener(this::onScreenKeyReleasedPre);
-        NeoForge.EVENT_BUS.addListener(this::onScreenMousePressedPre);
-        NeoForge.EVENT_BUS.addListener(this::onScreenMouseReleasedPre);
-        NeoForge.EVENT_BUS.addListener(this::onClientTickPost);
-        NeoForge.EVENT_BUS.addListener(this::onLoggingOut);
+        if (shouldRegisterListeners) {
+            NeoForge.EVENT_BUS.addListener(this::onKeyInput);
+            NeoForge.EVENT_BUS.addListener(this::onMouseInputPre);
+            NeoForge.EVENT_BUS.addListener(this::onScreenKeyPressedPre);
+            NeoForge.EVENT_BUS.addListener(this::onScreenKeyReleasedPre);
+            NeoForge.EVENT_BUS.addListener(this::onScreenMousePressedPre);
+            NeoForge.EVENT_BUS.addListener(this::onScreenMouseReleasedPre);
+            NeoForge.EVENT_BUS.addListener(this::onClientTickPost);
+            NeoForge.EVENT_BUS.addListener(this::onLoggingOut);
+        }
     }
 
     /**
@@ -85,12 +92,14 @@ public final class RGKeybindManager {
      * the saved binding is applied immediately.
      */
     public @NotNull ChordKeybind register(@NotNull ChordKeybind keybind) {
-        this.keybinds.put(keybind.getId(), keybind);
-        SavedBinding saved = this.savedOverrides.get(keybind.getId());
-        if (saved != null) {
-            saved.applyTo(keybind);
+        synchronized (this.registryLock) {
+            this.keybinds.put(keybind.getId(), keybind);
+            SavedBinding saved = this.savedOverrides.get(keybind.getId());
+            if (saved != null) {
+                saved.applyTo(keybind);
+            }
+            return keybind;
         }
-        return keybind;
     }
 
     /**
@@ -123,22 +132,30 @@ public final class RGKeybindManager {
      * Unregisters a keybind by ID.
      */
     public void unregister(@NotNull String id) {
-        this.keybinds.remove(id);
+        synchronized (this.registryLock) {
+            this.keybinds.remove(id);
+        }
     }
 
     public @Nullable ChordKeybind getKeybind(@NotNull String id) {
-        return this.keybinds.get(id);
+        synchronized (this.registryLock) {
+            return this.keybinds.get(id);
+        }
     }
 
     public @NotNull Collection<ChordKeybind> getAllKeybinds() {
-        return Collections.unmodifiableCollection(this.keybinds.values());
+        synchronized (this.registryLock) {
+            return List.copyOf(this.keybinds.values());
+        }
     }
 
     public @NotNull List<ChordKeybind> getKeybindsByNamespace(@NotNull String namespace) {
         List<ChordKeybind> result = new ArrayList<>();
-        for (ChordKeybind kb : this.keybinds.values()) {
-            if (kb.getNamespace().equals(namespace)) {
-                result.add(kb);
+        synchronized (this.registryLock) {
+            for (ChordKeybind kb : this.keybinds.values()) {
+                if (kb.getNamespace().equals(namespace)) {
+                    result.add(kb);
+                }
             }
         }
         return result;
@@ -146,8 +163,10 @@ public final class RGKeybindManager {
 
     public @NotNull List<String> getNamespaces() {
         LinkedHashSet<String> seen = new LinkedHashSet<>();
-        for (ChordKeybind kb : this.keybinds.values()) {
-            seen.add(kb.getNamespace());
+        synchronized (this.registryLock) {
+            for (ChordKeybind kb : this.keybinds.values()) {
+                seen.add(kb.getNamespace());
+            }
         }
         return new ArrayList<>(seen);
     }
@@ -169,8 +188,14 @@ public final class RGKeybindManager {
     public void clearPressedState() {
         this.pressedKeys.clear();
         this.deferredSinglePress.clear();
-        for (ChordKeybind kb : this.keybinds.values()) {
+        for (ChordKeybind kb : this.snapshotKeybinds()) {
             kb.setActive(false);
+        }
+    }
+
+    private List<ChordKeybind> snapshotKeybinds() {
+        synchronized (this.registryLock) {
+            return new ArrayList<>(this.keybinds.values());
         }
     }
 
@@ -193,16 +218,18 @@ public final class RGKeybindManager {
                 return;
             }
             JsonObject root = parsed.getAsJsonObject();
-            this.savedOverrides.clear();
-            for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
-                if (!entry.getValue().isJsonObject()) {
-                    continue;
-                }
-                SavedBinding binding = SavedBinding.fromJson(entry.getValue().getAsJsonObject());
-                this.savedOverrides.put(entry.getKey(), binding);
-                ChordKeybind existing = this.keybinds.get(entry.getKey());
-                if (existing != null) {
-                    binding.applyTo(existing);
+            synchronized (this.registryLock) {
+                this.savedOverrides.clear();
+                for (Map.Entry<String, JsonElement> entry : root.entrySet()) {
+                    if (!entry.getValue().isJsonObject()) {
+                        continue;
+                    }
+                    SavedBinding binding = SavedBinding.fromJson(entry.getValue().getAsJsonObject());
+                    this.savedOverrides.put(entry.getKey(), binding);
+                    ChordKeybind existing = this.keybinds.get(entry.getKey());
+                    if (existing != null) {
+                        binding.applyTo(existing);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -215,15 +242,17 @@ public final class RGKeybindManager {
      */
     public void save() {
         JsonObject root = new JsonObject();
-        for (Map.Entry<String, SavedBinding> entry : this.savedOverrides.entrySet()) {
-            if (!this.keybinds.containsKey(entry.getKey())) {
-                root.add(entry.getKey(), entry.getValue().toJson());
+        synchronized (this.registryLock) {
+            for (Map.Entry<String, SavedBinding> entry : this.savedOverrides.entrySet()) {
+                if (!this.keybinds.containsKey(entry.getKey())) {
+                    root.add(entry.getKey(), entry.getValue().toJson());
+                }
             }
-        }
-        for (ChordKeybind kb : this.keybinds.values()) {
-            SavedBinding saved = SavedBinding.fromKeybind(kb);
-            this.savedOverrides.put(kb.getId(), saved);
-            root.add(kb.getId(), saved.toJson());
+            for (ChordKeybind kb : this.keybinds.values()) {
+                SavedBinding saved = SavedBinding.fromKeybind(kb);
+                this.savedOverrides.put(kb.getId(), saved);
+                root.add(kb.getId(), saved.toJson());
+            }
         }
         Path path = this.getKeybindsFile();
         try {
@@ -344,8 +373,8 @@ public final class RGKeybindManager {
     /**
      * Returns whether {@code singleKey} is used as part of any multi-key chord in the current context.
      */
-    private boolean isPrefixOfAnyMultiKeyChord(int singleKey, boolean inGui) {
-        for (ChordKeybind other : this.keybinds.values()) {
+    private static boolean isPrefixOfAnyMultiKeyChord(List<ChordKeybind> snapshot, int singleKey, boolean inGui) {
+        for (ChordKeybind other : snapshot) {
             if (other.isUnbound() || other.getKeys().size() <= 1) continue;
             if (!other.getContext().matches(inGui)) continue;
             if (other.isOrdered()) {
@@ -383,7 +412,7 @@ public final class RGKeybindManager {
         boolean multiKeyTriggered = false;
 
         // Evaluate longer chords first so multi-key chords take priority over single-key bindings
-        List<ChordKeybind> sorted = new ArrayList<>(this.keybinds.values());
+        List<ChordKeybind> sorted = this.snapshotKeybinds();
         sorted.sort((a, b) -> Integer.compare(b.getKeys().size(), a.getKeys().size()));
 
         for (ChordKeybind kb : sorted) {
@@ -407,7 +436,7 @@ public final class RGKeybindManager {
                 }
                 if (kb.getTriggerMode() == TriggerMode.PRESS || kb.getTriggerMode() == TriggerMode.BOTH) {
                     if (kb.getKeys().size() == 1 && kb.getTriggerMode() == TriggerMode.PRESS
-                        && this.isPrefixOfAnyMultiKeyChord(kb.getKeys().getFirst(), inGui)) {
+                        && isPrefixOfAnyMultiKeyChord(sorted, kb.getKeys().getFirst(), inGui)) {
                         // Defer single-key PRESS action until key release so multi-key chords sharing this leader can fire cleanly
                         this.deferredSinglePress.computeIfAbsent(kb.getKeys().getFirst(), k -> new ArrayList<>()).add(kb);
                     } else {

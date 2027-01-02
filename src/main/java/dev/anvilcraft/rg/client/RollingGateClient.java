@@ -68,6 +68,7 @@ public class RollingGateClient {
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoggingIn);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onLoggingOut);
         NeoForge.EVENT_BUS.addListener(RollingGateClient::onIntegratedServerStopped);
+        NeoForge.EVENT_BUS.addListener(RGClientNotifier.getInstance()::onScreenRenderPost);
         NeoForge.EVENT_BUS.addListener(RGValidatorNotPassedEvent.class, RollingGateClient::onValidatorNotPassed);
     }
 

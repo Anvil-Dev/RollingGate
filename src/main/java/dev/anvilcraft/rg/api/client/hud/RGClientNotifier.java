@@ -9,6 +9,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.HudLayer;
 import org.jetbrains.annotations.NotNull;
 
@@ -133,6 +134,20 @@ public final class RGClientNotifier implements HudLayer {
 
     @Override
     public void render(@NotNull GuiGraphicsExtractor graphics) {
+        Minecraft mc = Minecraft.getInstance();
+        // When a Screen is open, toasts render cleanly above it via ScreenEvent.Render.Post
+        // instead of underneath the screen's background blur and translucent backdrop.
+        if (mc.gui != null && mc.gui.screen() != null) {
+            return;
+        }
+        this.renderToasts(graphics);
+    }
+
+    public void onScreenRenderPost(@NotNull ScreenEvent.Render.Post event) {
+        this.renderToasts(event.getGuiGraphics());
+    }
+
+    public void renderToasts(@NotNull GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         Font font = mc.font;
         long now = System.currentTimeMillis();
